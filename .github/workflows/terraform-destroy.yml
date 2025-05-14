@@ -2,11 +2,7 @@ name: 'Terraform Destroy'
 
 on:
   workflow_dispatch:  # Manuelles Auslösen des Workflows
-    inputs:
-      confirmation:
-        description: 'Bitte "destroy" eingeben, um zu bestätigen, dass Sie alle Ressourcen löschen möchten'
-        required: true
-
+  
 jobs:
   terraform-destroy:
     name: 'Terraform Destroy'
