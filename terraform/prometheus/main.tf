@@ -1,53 +1,75 @@
 terraform {
   required_providers {
-    docker = {
-      source  = "kreuzwerker/docker"
-      version = "~> 3.0.0"
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.20"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.9"
     }
   }
 }
 
-provider "docker" {
-  host = "unix:///var/run/docker.sock"
+# Variablen definieren
+variable "kubernetes_config_path" {
+  description = "Pfad zur Kubernetes-Konfigurationsdatei"
+  default     = "~/.kube/config"
 }
 
-
-
-resource "docker_image" "prometheus" {
-  name         = "prom/prometheus:latest"
-  keep_locally = true
+variable "kubernetes_namespace" {
+  description = "Kubernetes Namespace für Prometheus"
+  default     = "monitoring"
 }
 
-# Prometheus Container erstellen
-resource "docker_container" "prometheus" {
-  name  = "prometheus"
-  image = docker_image.prometheus.image_id
+# Provider-Konfiguration für Kubernetes
+provider "kubernetes" {
+  config_path = var.kubernetes_config_path
+}
+
+provider "helm" {
+  kubernetes {
+    config_path = var.kubernetes_config_path
+  }
+}
+
+# Namespace erstellen
+resource "kubernetes_namespace" "monitoring" {
+  metadata {
+    name = var.kubernetes_namespace
+  }
+}
+
+# Prometheus mit Helm Chart installieren
+resource "helm_release" "prometheus" {
+  name       = "prometheus"
+  repository = "https://prometheus-community.github.io/helm-charts"
+  chart      = "prometheus"
+  namespace  = kubernetes_namespace.monitoring.metadata[0].name
   
-  # Port-Mapping: Prometheus läuft standardmäßig auf Port 9090
-  ports {
-    internal = 9090
-    external = 9090
+  # Werte für das Chart konfigurieren
+  set {
+    name  = "server.persistentVolume.enabled"
+    value = "true"
   }
   
-  # Volume für persistente Datenspeicherung
-  volumes {
-    container_path = "/prometheus"
-    host_path      = "${path.cwd}/prometheus-data"
-    read_only      = false
+  set {
+    name  = "server.persistentVolume.size"
+    value = "8Gi"
   }
   
-  # Volume für die Konfigurationsdatei
-  volumes {
-    container_path = "/etc/prometheus/prometheus.yml"
-    host_path      = "${path.cwd}/prometheus.yml"
-    read_only      = true
+  set {
+    name  = "server.service.type"
+    value = "ClusterIP"  # Oder LoadBalancer für externe Erreichbarkeit
   }
-  
-  # Neustart-Richtlinie
-  restart = "always"
 }
 
 # Ausgabe der Prometheus-URL
 output "prometheus_url" {
-  value = "http://localhost:9090"
+  value = "http://prometheus-server.${kubernetes_namespace.monitoring.metadata[0].name}.svc.cluster.local"
+}
+
+# Ausgabe für Zugriff über kubectl port-forward
+output "prometheus_port_forward_command" {
+  value = "kubectl port-forward svc/prometheus-server 9090:80 -n ${kubernetes_namespace.monitoring.metadata[0].name}"
 }
