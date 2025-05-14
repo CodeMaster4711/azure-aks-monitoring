@@ -22,16 +22,6 @@ variable "kubernetes_namespace" {
   default     = "monitoring"
 }
 
-# Provider-Konfiguration für Kubernetes
-provider "kubernetes" {
-  config_path = var.kubernetes_config_path
-}
-
-provider "helm" {
-  kubernetes {
-    config_path = var.kubernetes_config_path
-  }
-}
 
 # Namespace erstellen
 resource "kubernetes_namespace" "monitoring" {

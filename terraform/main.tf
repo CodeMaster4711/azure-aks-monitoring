@@ -60,6 +60,11 @@ module "prometheus" {
   kubernetes_namespace   = "monitoring"
 }
 
+module "grafana" {
+  source = "./grafana"
+  
+  kubernetes_namespace = "monitoring"
+}
 
 # Outputs zusammenfassen
 output "prometheus_url" {
