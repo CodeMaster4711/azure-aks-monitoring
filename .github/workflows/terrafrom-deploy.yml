@@ -57,4 +57,4 @@ jobs:
         id: apply
         run: terraform apply -auto-approve
         working-directory: ./terraform
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/8-Terrafrom-Config') && github.event_name == 'push'
