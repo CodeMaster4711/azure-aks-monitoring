@@ -1,0 +1,41 @@
+crds:
+  upgradeJob:
+    enabled: true
+prometheus:
+  prometheusSpec:
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+grafana:
+  persistence:
+    enabled: true
+  grafana.ini:
+    server:
+      root_url: http://localhost:3000
+  sidecar:
+    datasources:
+      skipReload: true
+      initDatasources: true
+  adminUser: ${GRAFANA_ADMIN_USER}
+  adminPassword: ${GRAFANA_ADMIN_PASSWORD}
+
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: false  # Disable host root filesystem mount
+  securityContext:
+    runAsUser: 65534  # Use nobody user instead of root
+    runAsGroup: 65534
+    runAsNonRoot: true
+  extraArgs:
+    - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)"
+    - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$"
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0

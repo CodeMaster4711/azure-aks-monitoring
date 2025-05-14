@@ -24,63 +24,20 @@ provider "helm" {
 # Create namespace for Grafana
 resource "kubernetes_namespace" "grafana" {
   metadata {
-    name = "grafana"
+    name = var.grafana_namespace
   }
 }
 
 # Deploy Grafana using Helm
 resource "helm_release" "grafana" {
-  name       = "grafana"
-  repository = "https://grafana.github.io/helm-charts"
-  chart      = "grafana"
+  name       = "prometheus-grafana"
+  repository = "https://prometheus-community.github.io/helm-charts"
+  chart      = "kube-prometheus-stack"
   namespace  = kubernetes_namespace.grafana.metadata[0].name
+  values     = [templatefile("${path.module}/prometheus.values.tftpl", {
+    GRAFANA_ADMIN_USER     = var.grafana_admin_user,
+    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password,
 
-  # Basic Grafana configuration
-  set {
-    name  = "adminUser"
-    value = "admin"
-  }
+  })]
 
-  set {
-    name  = "adminPassword"
-    value = "admin" # Change this in production
-  }
-
-  # local testing without load balancer
-  set {
-    name  = "service.type"
-    value = "NodePort"
-  }
-  
-  # Set specific nodePort for easy access
-  set {
-    name  = "service.nodePort"
-    value = "30300"
-  }
-
-  # Volume configuration (similar to your Docker setup)
-  set {
-    name  = "persistence.enabled"
-    value = "true"
-  }
-  
-  set {
-    name  = "persistence.size"
-    value = "10Gi"
-  }
-}
-
-# output the Grafana service URL
-output "grafana_access" {
-  value = <<-EOT
-    Your Grafana installation is ready!
-
-    Access URL:
-      Docker Desktop/KinD: http://localhost:30300
-      Minikube: Run 'minikube service grafana -n grafana' and click the URL
-      
-    Login with:
-      Username: admin
-      Password: admin
-  EOT
 }
