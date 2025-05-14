@@ -1,6 +1,7 @@
 name: 'Terraform Destroy'
 
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
       confirmation:
