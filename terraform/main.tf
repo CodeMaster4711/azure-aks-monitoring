@@ -24,7 +24,7 @@ module "azure_aks" {
   source = "./azure-aks"
   
   # Parameter können hier definiert oder durch Variablen übergeben werden
-  resource_group_name = "devlake-metrics-rg"
+  resource_group_name = "rg-jung-stillecke"
   location            = "westeurope"
   cluster_name_prefix = "devlake-aks"
   kubernetes_version  = "1.26.0"
