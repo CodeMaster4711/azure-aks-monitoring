@@ -9,8 +9,8 @@ data "azurerm_resource_group" "aks_rg" {
 resource "azurerm_kubernetes_cluster" "aks" {
   count               = 1
   name                = "${var.cluster_name_prefix}-${count.index + 1}"
-  location            = azurerm_resource_group.aks_rg.location
-  resource_group_name = azurerm_resource_group.aks_rg.name
+  location            = data.azurerm_resource_group.aks_rg.location
+  resource_group_name = data.azurerm_resource_group.aks_rg.name
   dns_prefix          = "${var.cluster_name_prefix}-${count.index + 1}"
   kubernetes_version  = var.kubernetes_version
 
