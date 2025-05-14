@@ -27,7 +27,7 @@ module "azure_aks" {
   resource_group_name = "rg-jung-stillecke"
   location            = "westeurope"
   cluster_name_prefix = "devlake-aks"
-  kubernetes_version  = "1.29.2"
+  kubernetes_version  = "1.33.0"
   node_count          = 1
   vm_size             = "Standard_D2_v2"
   environment         = "development"
