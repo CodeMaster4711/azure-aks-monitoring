@@ -40,6 +40,47 @@ resource "kubernetes_namespace" "grafana" {
   }
 }
 
+module "dashboards" {
+  for_each = toset([
+    "ComponentAndFileLevelMetrics",
+    "ContributorExperience",
+    "DemoAverageRequirementLeadTimeByAssignee",
+    "DemoCommitCountByAuthor",
+    "DemoDetailedBugInfo",
+    "DemoHomepage",
+    "DemoHowFastDoWeRespondToCustomerRequirements",
+    "DemoIsThisMonthMoreProductiveThanLast",
+    "DemoWasOurQualityImprovedOrNot",
+    "DORA",
+    "DORAByTeam",
+    "DORADebug",
+    "DORADetails-ChangeFailureRate",
+    "DORADetails-DeploymentFrequency",
+    "DORADetails-FailedDeploymentRecoveryTime",
+    "DORADetails-LeadTimeforChanges",
+    "DORADetails-TimetoRestoreService",
+    "EngineeringOverview",
+    "EngineeringThroughputAndCycleTime",
+    "EngineeringThroughputAndCycleTimeTeamView",
+    "GitHub",
+    "GithubReleaseQualityAndContributionAnalysis",
+    "Homepage",
+    "Opsgenie",
+    "PagerDuty",
+    "Teambition",
+    "WeeklyBugRetro",
+    "WeeklyCommunityRetro",
+    "WorkLogs"
+  ])
+
+  source = "./modules/grafana-dashboards"
+
+  name      = each.key
+  namespace = kubernetes_namespace.grafana.metadata[0].name
+
+}
+
+
 # Deploy Grafana using Helm
 resource "helm_release" "grafana" {
   name       = "prometheus-grafana"
