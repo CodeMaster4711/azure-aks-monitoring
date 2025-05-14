@@ -1,7 +1,12 @@
 name: 'Terraform Destroy'
 
 on:
-  workflow_dispatch:  # Manuelles Auslösen des Workflows
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Zum Bestätigen "destroy" eingeben'
+        required: true
+        default: ''
   
 jobs:
   terraform-destroy:
@@ -15,6 +20,7 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       TF_CLI_ARGS: "-no-color"
+
 
     steps:
       - name: Checkout Repository
