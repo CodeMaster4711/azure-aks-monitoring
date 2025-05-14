@@ -58,8 +58,6 @@ module "prometheus" {
   # Das AKS-Modul muss diese Outputs bereitstellen
   kubernetes_config_path = module.azure_aks.kube_config_path
   kubernetes_namespace   = "monitoring"
-  
-  depends_on = [module.azure_aks]
 }
 
 
