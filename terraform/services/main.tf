@@ -90,7 +90,6 @@ resource "helm_release" "grafana" {
   values     = [templatefile("${path.module}/prometheus.values.tftpl", {
     GRAFANA_ADMIN_USER     = var.grafana_admin_user,
     GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password,
-
   })]
 
 }
@@ -109,5 +108,6 @@ resource "helm_release" "devlake" {
   # Then use values file for non-critical settings
   values     = [templatefile("${path.module}/devlake.values.tftpl", {
     # Don't pass ENCRYPTION_SECRET here
+     MYSQL_PASSWORD = random_password.devlake_encryption_key.result
   })]
 }

@@ -21,7 +21,7 @@ grafana:
       root_url: http://localhost:3000
   sidecar:
     datasources:
-      skipReload: true
+      skipReload: false
       initDatasources: true
   adminUser: ${GRAFANA_ADMIN_USER}
   adminPassword: ${GRAFANA_ADMIN_PASSWORD}
@@ -30,9 +30,9 @@ grafana:
   additionalDataSources:
     - name: mysql
       type: mysql
-      url: $MYSQL_URL
-      database: $MYSQL_DATABASE
-      user: $MYSQL_USER
+      url: $${MYSQL_URL}
+      database: $${MYSQL_DATABASE}
+      user: $${MYSQL_USER}
       secureJsonData:
-        password: $MYSQL_PASSWORD
+        password: $${MYSQL_PASSWORD}
       editable: false
