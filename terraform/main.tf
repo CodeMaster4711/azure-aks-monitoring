@@ -53,6 +53,4 @@ provider "helm" {
 
 module "services" {
   source = "./services"
-  # Stell sicher, dass das AKS-Modul zuerst ausgeführt wird
-  depends_on = [module.azure_aks]
 }
