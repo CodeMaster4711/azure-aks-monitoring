@@ -2,14 +2,34 @@ name: 'Terraform Destroy'
 
 on:
   pull_request:
-   
+    types: [labeled]
+    branches:
+      - main
+      - '*'
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Zum Bestätigen "destroy" eingeben'
+        required: true
+        default: ''
+      delete_mode:
+        description: 'Löschmodus (all = alles löschen, specific = nur bestimmten Container)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - specific
+      container_name:
+        description: 'Name des zu löschenden Containers (nur bei delete_mode=specific)'
+        required: false
+        default: ''
 
-  
 jobs:
   terraform-destroy:
     name: 'Terraform Destroy'
     runs-on: ubuntu-latest
-    if: github.event.inputs.confirmation == 'destroy'  # Sicherheitscheck
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.confirmation == 'destroy' || github.event.label.name == 'destroy-infrastructure'
 
     env:
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -17,39 +37,120 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       TF_CLI_ARGS: "-no-color"
+      RESOURCE_GROUP: "rg-jung-stillecke"
+      AKS_CLUSTER_NAME: "devlake-aks-1"
+      DELETE_MODE: ${{ github.event.inputs.delete_mode || 'all' }}
+      CONTAINER_NAME: ${{ github.event.inputs.container_name || '' }}
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v3
 
-      - name: Setup Terraform
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}"}'
+
+      - name: Lösche spezifischen AKS Cluster
+        if: env.DELETE_MODE == 'specific' && env.CONTAINER_NAME != ''
+        run: |
+          echo "Lösche spezifischen AKS Cluster: $CONTAINER_NAME"
+          az aks delete --resource-group $RESOURCE_GROUP --name $CONTAINER_NAME --yes --no-wait || echo "AKS Cluster $CONTAINER_NAME existiert nicht oder konnte nicht gelöscht werden"
+
+      - name: Lösche spezifische Container Instance
+        if: env.DELETE_MODE == 'specific' && env.CONTAINER_NAME != ''
+        run: |
+          echo "Lösche spezifische Container Instance: $CONTAINER_NAME"
+          INSTANCE_EXISTS=$(az container show --resource-group $RESOURCE_GROUP --name $CONTAINER_NAME --query name -o tsv 2>/dev/null || echo "")
+          if [ -n "$INSTANCE_EXISTS" ]; then
+            az container delete --resource-group $RESOURCE_GROUP --name $CONTAINER_NAME --yes || echo "Container Instance $CONTAINER_NAME konnte nicht gelöscht werden"
+          else
+            echo "Container Instance $CONTAINER_NAME existiert nicht in der Ressourcengruppe"
+          fi
+
+      # Die folgenden Schritte werden nur ausgeführt, wenn alle Ressourcen gelöscht werden sollen
+      - name: Setup Terraform (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
         uses: hashicorp/setup-terraform@v2
         with:
           terraform_version: 1.5.0
 
-      - name: Terraform Init
+      - name: Terraform Init (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
         id: init
         run: terraform init
         working-directory: ./terraform
 
-      - name: Terraform State List (Debug)
+      - name: Terraform State List (Debug - nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
         run: terraform state list || echo "Keine State-Einträge gefunden oder State-Datei nicht verfügbar"
         working-directory: ./terraform
         continue-on-error: true
 
-      - name: Terraform Destroy
+      - name: Terraform Destroy (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
         id: destroy
         run: terraform destroy -auto-approve
         working-directory: ./terraform
-        
+        continue-on-error: true
+
+      - name: Direkte Löschung von AKS (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
+        run: |
+          echo "Lösche AKS Cluster direkt über Azure CLI..."
+          az aks delete --resource-group $RESOURCE_GROUP --name $AKS_CLUSTER_NAME --yes --no-wait || echo "AKS Cluster existiert nicht oder konnte nicht gelöscht werden"
+          
+      - name: Lösche Container Registry (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
+        run: |
+          echo "Lösche Container Registry direkt über Azure CLI..."
+          ACR_NAME=$(az acr list --resource-group $RESOURCE_GROUP --query "[].name" -o tsv)
+          if [ -n "$ACR_NAME" ]; then
+            az acr delete --resource-group $RESOURCE_GROUP --name $ACR_NAME --yes || echo "Container Registry konnte nicht gelöscht werden"
+          else
+            echo "Keine Container Registry in der Ressourcengruppe gefunden"
+          fi
+      
+      - name: Lösche alle Container Instances (nur bei vollständigem Löschen)
+        if: env.DELETE_MODE == 'all'
+        run: |
+          echo "Lösche alle Container Instances direkt über Azure CLI..."
+          CONTAINER_GROUPS=$(az container list --resource-group $RESOURCE_GROUP --query "[].name" -o tsv)
+          if [ -n "$CONTAINER_GROUPS" ]; then
+            for GROUP in $CONTAINER_GROUPS; do
+              az container delete --resource-group $RESOURCE_GROUP --name $GROUP --yes || echo "Container Instanz $GROUP konnte nicht gelöscht werden"
+            done
+          else
+            echo "Keine Container Instances in der Ressourcengruppe gefunden"
+          fi
+          
       - name: Verify Destruction
         run: |
-          if [[ -z $(terraform state list 2>/dev/null) ]]; then
-            echo "✅ Alle Ressourcen wurden erfolgreich gelöscht"
+          if [ "$DELETE_MODE" = "all" ]; then
+            # Prüfe, ob noch AKS-Ressourcen existieren
+            AKS_EXISTS=$(az aks list --resource-group $RESOURCE_GROUP --query "[?name=='$AKS_CLUSTER_NAME'].name" -o tsv)
+            if [ -z "$AKS_EXISTS" ]; then
+              echo "✅ AKS Cluster wurde erfolgreich gelöscht"
+            else
+              echo "⚠️ AKS Cluster existiert noch"
+              exit 1
+            fi
+            
+            # Prüfe Terraform State (als zusätzliche Information)
+            if [ -d "./terraform" ]; then
+              cd ./terraform && (terraform state list 2>/dev/null || echo "Keine Terraform State Einträge gefunden")
+            fi
           else
-            echo "⚠️ Es sind noch Ressourcen im Terraform State vorhanden"
-            terraform state list
-            exit 1
+            # Prüfe, ob der spezifische Container gelöscht wurde
+            if [ -n "$CONTAINER_NAME" ]; then
+              AKS_EXISTS=$(az aks list --resource-group $RESOURCE_GROUP --query "[?name=='$CONTAINER_NAME'].name" -o tsv 2>/dev/null || echo "")
+              CONTAINER_EXISTS=$(az container show --resource-group $RESOURCE_GROUP --name $CONTAINER_NAME --query name -o tsv 2>/dev/null || echo "")
+              
+              if [ -z "$AKS_EXISTS" ] && [ -z "$CONTAINER_EXISTS" ]; then
+                echo "✅ Container '$CONTAINER_NAME' wurde erfolgreich gelöscht"
+              else
+                echo "⚠️ Container '$CONTAINER_NAME' existiert möglicherweise noch"
+                exit 1
+              fi
+            fi
           fi
-        working-directory: ./terraform
-        continue-on-error: true
