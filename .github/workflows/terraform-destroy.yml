@@ -21,7 +21,6 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       TF_CLI_ARGS: "-no-color"
 
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v3
@@ -36,12 +35,24 @@ jobs:
         run: terraform init
         working-directory: ./terraform
 
-      - name: Terraform Plan Destroy
-        id: plan-destroy
-        run: terraform plan -destroy -out=tfdestroyplan
+      - name: Terraform State List (Debug)
+        run: terraform state list || echo "Keine State-Einträge gefunden oder State-Datei nicht verfügbar"
         working-directory: ./terraform
+        continue-on-error: true
 
       - name: Terraform Destroy
         id: destroy
         run: terraform destroy -auto-approve
         working-directory: ./terraform
+        
+      - name: Verify Destruction
+        run: |
+          if [[ -z $(terraform state list 2>/dev/null) ]]; then
+            echo "✅ Alle Ressourcen wurden erfolgreich gelöscht"
+          else
+            echo "⚠️ Es sind noch Ressourcen im Terraform State vorhanden"
+            terraform state list
+            exit 1
+          fi
+        working-directory: ./terraform
+        continue-on-error: true
