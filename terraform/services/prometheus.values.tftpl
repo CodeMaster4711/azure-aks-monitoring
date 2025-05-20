@@ -1,0 +1,38 @@
+crds:
+  upgradeJob:
+    enabled: true
+prometheus:
+  prometheusSpec:
+    podMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+grafana:
+  persistence:
+    enabled: true
+  grafana.ini:
+    server:
+      root_url: http://localhost:3000
+  sidecar:
+    datasources:
+      skipReload: false
+      initDatasources: true
+  adminUser: ${GRAFANA_ADMIN_USER}
+  adminPassword: ${GRAFANA_ADMIN_PASSWORD}
+  envFromSecrets:
+    - name: "devlake-mysql-auth"
+  additionalDataSources:
+    - name: mysql
+      type: mysql
+      url: $${MYSQL_URL}
+      database: $${MYSQL_DATABASE}
+      user: $${MYSQL_USER}
+      secureJsonData:
+        password: $${MYSQL_PASSWORD}
+      editable: false
