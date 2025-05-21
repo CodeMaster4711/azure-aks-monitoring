@@ -4,7 +4,8 @@ A project to collect, analyze, and visualize DevOps metrics using Grafana and De
 
 ## Overview
 
-This project integrates [DevLake](https://devlake.apache.org/) with [Grafana](https://grafana.com/) to provide insightful dashboards for DevOps metrics, enabling teams to monitor and improve their software development processes.
+This project integrates [DevLake](https://devlake.apache.org/) with [Grafana](https://grafana.com/) to provide insightful dashboards for DevOps metrics, enabling teams to monitor and improve their software development processes. Additionally, the project includes monitoring of the Kubernetes cluster itself, providing insights into cluster health, resource usage, and performance.
+
 
 ## Features
 
@@ -71,8 +72,9 @@ This project can be deployed to Azure Kubernetes Service (AKS) for production us
       az group create --name rg-jung-stillecke --location westeurope
       ```
     - Create an AKS cluster:
+        - replace name-resource-group with the name of your  `resource-group`
       ```bash
-      az aks create --resource-group rg-jung-stillecke --name devlake-aks --node-count 1 --enable-managed-identity --generate-ssh-keys
+      az aks create --resource-group <name-resource-group>--name devlake-aks --node-count 1 --enable-managed-identity --generate-ssh-keys
       ```
 
 2. **Configure Kubernetes access:**
