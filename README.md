@@ -49,11 +49,11 @@ This project integrates [DevLake](https://devlake.apache.org/) with [Grafana](ht
 4. **Access Grafana:**
     - Once the deployment is complete, you can access Grafana in your browser. If you are running the deployment locally, you might need to port-forward the Grafana service to access it:
       ```bash
-      kubectl port-forward svc/grafana 3000:3000 -n n
+      kubectl port-forward svc/grafana 3000:3000 -n grafana
       ```
 
     - After port-forwarding, open your browser and navigate to:
-      - URL: 0[http://localhost:3000](http://localhost:300)
+      - URL: [http://localhost:3000](http://localhost:300)
 
     - Default credentials:
         - **Username:** `admin`
@@ -103,7 +103,7 @@ This project can be deployed to Azure Kubernetes Service (AKS) for production us
 This Project includes GitHub Actions for Deployment to Microsoft Azure 
 
 1. **Deploy Pods to Azure:**
-    - Deployments to Azure happens Automatic after a sucessful pull request on main
+    - Deployments to Azure happen automatically after a successful pull request on main
 
 2. **Destroy Pods on Azure:**
 
