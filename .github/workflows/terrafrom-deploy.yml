@@ -1,14 +1,19 @@
 name: 'Terraform Deploy'
 
+# Manueller Trigger mit erforderlichen Parametern
 on:
-  push:
-    branches:
-      - main
-      - '*'
-  pull_request:
-    branches:
-      - main
-      - '*'
+  workflow_dispatch:
+    inputs:
+      node_count:
+        description: 'Anzahl der zu erstellenden Nodes'
+        required: true
+        default: '1'
+        type: string
+      resource_group_name:
+        description: 'Name der Azure Resource Group'
+        required: true
+        default: 'devlake-rg'
+        type: string
 
 jobs:
   terraform:
@@ -21,6 +26,8 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       TF_CLI_ARGS: "-no-color"
+      TF_VAR_node_count: ${{ github.event.inputs.node_count }}
+      TF_VAR_resource_group_name: ${{ github.event.inputs.resource_group_name }}
 
     steps:
       - name: Checkout Repository
@@ -51,10 +58,8 @@ jobs:
         id: plan
         run: terraform plan -out=tfplan
         working-directory: ./terraform
-        if: github.event_name == 'pull_request'
 
       - name: Terraform Apply
         id: apply
         run: terraform apply -auto-approve
         working-directory: ./terraform
-        if: github.event_name == 'pull_request'
