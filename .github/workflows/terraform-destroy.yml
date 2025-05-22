@@ -12,6 +12,11 @@ on:
         description: 'Zum Bestätigen "destroy" eingeben'
         required: true
         default: ''
+      resource_group_name:
+        description: 'Name der Azure Resource Group'
+        required: true
+        default: 'devlake-rg'
+        type: string
       delete_mode:
         description: 'Löschmodus (all = alles löschen, specific = nur bestimmten Container)'
         required: true
@@ -37,7 +42,7 @@ jobs:
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       TF_CLI_ARGS: "-no-color"
-      RESOURCE_GROUP: "rg-jung-stillecke"
+      RESOURCE_GROUP: ${{ github.event.inputs.resource_group_name || 'devlake-rg' }}
       AKS_CLUSTER_NAME: "devlake-aks-1"
       DELETE_MODE: ${{ github.event.inputs.delete_mode || 'all' }}
       CONTAINER_NAME: ${{ github.event.inputs.container_name || '' }}
@@ -96,7 +101,7 @@ jobs:
         if: env.DELETE_MODE == 'all'
         uses: hashicorp/setup-terraform@v2
         with:
-          terraform_version: 1.5.0
+          terraform_version: 1.11.0
 
       - name: Terraform Init
         if: env.DELETE_MODE == 'all'
