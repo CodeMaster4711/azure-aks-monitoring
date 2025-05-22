@@ -71,7 +71,7 @@ This project integrates [DevLake](https://devlake.apache.org/) with [Grafana](ht
       ```
 
     - After port-forwarding, open your browser and navigate to:
-      - URL: [http://localhost:3000](http://localhost:300)
+      - URL: [http://localhost:3000](http://localhost:3000)
 
     - Default credentials:
         - **Username:** `admin`
@@ -87,12 +87,11 @@ But be aware that this Project is designed to be deployed over GitHub Actions
 
 1. **Set up Azure resources:**
     - Create a resource group:
-        - replace name-resource-group with the name of your 
+        - replace `name-resource-group` with the name of your 
       ```bash
       az group create --name <name-resource-group> --location westeurope
       ```
     - Create an AKS cluster:
- `resource-group`
       ```bash
       az aks create --resource-group <name-resource-group> --name devlake-aks --node-count 1 --enable-managed-identity --generate-ssh-keys
       ```
