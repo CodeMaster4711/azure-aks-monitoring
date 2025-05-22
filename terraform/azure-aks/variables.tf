@@ -19,8 +19,15 @@ variable "kubernetes_version" {
 }
 
 variable "node_count" {
-  description = "Number of nodes in each cluster"
+  description = "Anzahl der zu erstellenden Nodes"
+  type        = number
   default     = 1
+}
+
+variable "resource_group_name" {
+  description = "Name der Azure Resource Group"
+  type        = string
+  default     = "devlake-rg"
 }
 
 variable "vm_size" {

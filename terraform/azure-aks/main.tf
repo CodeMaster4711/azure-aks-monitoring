@@ -7,7 +7,7 @@ data "azurerm_resource_group" "aks_rg" {
 }
 
 resource "azurerm_kubernetes_cluster" "aks" {
-  count               = 1
+  count               = var.node_count
   name                = "${var.cluster_name_prefix}-${count.index + 1}"
   location            = data.azurerm_resource_group.aks_rg.location
   resource_group_name = data.azurerm_resource_group.aks_rg.name
