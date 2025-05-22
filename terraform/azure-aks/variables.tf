@@ -24,11 +24,6 @@ variable "node_count" {
   default     = 1
 }
 
-variable "resource_group_name" {
-  description = "Name der Azure Resource Group"
-  type        = string
-  default     = "devlake-rg"
-}
 
 variable "vm_size" {
   description = "VM size for nodes"
