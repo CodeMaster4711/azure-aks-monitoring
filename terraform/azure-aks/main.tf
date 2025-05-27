@@ -31,13 +31,12 @@ resource "azurerm_kubernetes_cluster" "aks" {
 
 # Static public IP for each AKS cluster
 resource "azurerm_public_ip" "public_ip" {
-  count               = var.node_count
-  name                = "${var.cluster_name_prefix}-ip-${count.index + 1}"
+  name                = "${var.cluster_name_prefix}-ip"
   location            = data.azurerm_resource_group.aks_rg.location
   resource_group_name = data.azurerm_resource_group.aks_rg.name
   allocation_method   = "Static"
   sku                 = "Standard"
-  domain_name_label   = "${var.cluster_name_prefix}-${count.index + 1}"
+  domain_name_label   = "${var.cluster_name_prefix}"
 }
 
 # Lokale Datei mit kubeconfig für jeden Cluster
