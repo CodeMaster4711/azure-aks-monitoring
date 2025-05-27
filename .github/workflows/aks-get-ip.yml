@@ -60,10 +60,113 @@ jobs:
           echo "Verfügbare Services:"
           kubectl get svc -A
 
-      - name: Show Ingress URLs
+      # Neue Diagnose-Schritte hinzufügen
+      - name: Check Ingress Resources
         run: |
           echo "=========================================="
-          echo "Zugriffs-URLs:"
+          echo "Vorhandene Ingress-Ressourcen:"
+          kubectl get ingress -A
+          echo "=========================================="
+          
+          echo "Details der Ingress-Konfiguration:"
+          for ns in $(kubectl get ns --no-headers | cut -d ' ' -f1); do
+            ingresses=$(kubectl get ingress -n $ns 2>/dev/null)
+            if [ ! -z "$ingresses" ] && [ "$ingresses" != "No resources found" ]; then
+              echo "Namespace: $ns"
+              kubectl get ingress -n $ns -o yaml
+            fi
+          done
+
+      - name: Check Service Endpoints
+        run: |
+          echo "=========================================="
+          echo "Prüfe Endpoints für Grafana und DevLake:"
+          
+          # Suche nach Grafana
+          echo "Grafana Services:"
+          kubectl get svc -A | grep -i grafana
+          
+          # Suche nach DevLake
+          echo "DevLake Services:"
+          kubectl get svc -A | grep -i devlake
+          echo "=========================================="
+
+      - name: Check Pod Status
+        run: |
+          echo "=========================================="
+          echo "Pod Status:"
+          kubectl get pods -A | grep -E 'grafana|devlake|ingress'
+          echo "=========================================="
+
+      - name: Test Direct Service Access
+        run: |
+          echo "=========================================="
+          echo "Teste direkten Zugriff auf Services (Port-Forward):"
+          
+          # Finde Grafana Service und Namespace
+          GRAFANA_NS=$(kubectl get svc -A | grep -i grafana | awk '{print $1}' | head -n 1)
+          GRAFANA_SVC=$(kubectl get svc -A | grep -i grafana | awk '{print $2}' | head -n 1)
+          
+          if [ ! -z "$GRAFANA_NS" ] && [ ! -z "$GRAFANA_SVC" ]; then
+            echo "Gefunden: Grafana im Namespace $GRAFANA_NS, Service $GRAFANA_SVC"
+            kubectl describe svc -n $GRAFANA_NS $GRAFANA_SVC
+          else
+            echo "Grafana Service nicht gefunden!"
+          fi
+          
+          # Finde DevLake Service und Namespace
+          DEVLAKE_NS=$(kubectl get svc -A | grep -i devlake | awk '{print $1}' | head -n 1)
+          DEVLAKE_SVC=$(kubectl get svc -A | grep -i devlake | awk '{print $2}' | head -n 1)
+          
+          if [ ! -z "$DEVLAKE_NS" ] && [ ! -z "$DEVLAKE_SVC" ]; then
+            echo "Gefunden: DevLake im Namespace $DEVLAKE_NS, Service $DEVLAKE_SVC"
+            kubectl describe svc -n $DEVLAKE_NS $DEVLAKE_SVC
+          else
+            echo "DevLake Service nicht gefunden!"
+          fi
+          echo "=========================================="
+
+      - name: Check Ingress Controller Config
+        run: |
+          echo "=========================================="
+          echo "Ingress Controller Konfiguration:"
+          kubectl get cm -n ${{ env.INGRESS_NAMESPACE }} -o yaml | grep -A 5 -i "nginx.conf"
+          echo "=========================================="
+
+      - name: Show Possible URLs
+        run: |
+          echo "=========================================="
+          echo "Mögliche Zugriffs-URLs basierend auf Ingress-Konfiguration:"
+          
+          # Hole alle Pfade aus allen Ingress-Ressourcen
+          echo "Verfügbare Pfade in Ingress-Konfiguration:"
+          for ns in $(kubectl get ns --no-headers | cut -d ' ' -f1); do
+            kubectl get ingress -n $ns -o jsonpath='{.items[*].spec.rules[*].http.paths[*].path}' 2>/dev/null | tr ' ' '\n' | grep -v '^$'
+          done
+          
+          # Ursprüngliche URLs
+          echo "Zugriffs-URLs (ursprünglich):"
           echo "Grafana: http://${{ env.INGRESS_IP }}/grafana"
           echo "DevLake: http://${{ env.INGRESS_IP }}/devlake"
+          
+          # Alternative URLs (ohne Pfad-Präfix)
+          echo "Alternative URLs (ohne Pfad-Präfix):"
+          echo "Grafana: http://${{ env.INGRESS_IP }}/"
+          echo "DevLake: http://${{ env.INGRESS_IP }}/"
+          echo "=========================================="
+
+      - name: Run curl Test
+        run: |
+          echo "=========================================="
+          echo "HTTP-Anfragen an Ingress testen:"
+          
+          # Teste verschiedene Pfade
+          echo "Test /:"
+          curl -s -I http://${{ env.INGRESS_IP }}/ || echo "Anfrage fehlgeschlagen"
+          
+          echo "Test /grafana:"
+          curl -s -I http://${{ env.INGRESS_IP }}/grafana || echo "Anfrage fehlgeschlagen"
+          
+          echo "Test /devlake:"
+          curl -s -I http://${{ env.INGRESS_IP }}/devlake || echo "Anfrage fehlgeschlagen"
           echo "=========================================="
