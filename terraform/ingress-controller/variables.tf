@@ -26,36 +26,36 @@ variable "additional_values" {
 variable "grafana_namespace" {
   description = "Namespace des Grafana-Services"
   type        = string
-  default     = "grafana"  # Anpassen an deinen tatsächlichen Namespace
+  default     = "grafana"  # Korrekt, beide Dienste befinden sich im selben Namespace
 }
 
 variable "grafana_service_name" {
   description = "Name des Grafana-Services"
   type        = string
-  default     = "grafana"  # Anpassen an deinen tatsächlichen Service-Namen
+  default     = "devlake-grafana"  # Korrigiert nach tatsächlichem Service-Namen
 }
 
 variable "grafana_service_port" {
   description = "Port des Grafana-Services"
   type        = number
-  default     = 80  # Anpassen an deinen tatsächlichen Service-Port
+  default     = 80  # Korrekt laut Service-Konfiguration
 }
 
 # DevLake Variablen
 variable "devlake_namespace" {
   description = "Namespace des DevLake-Services"
   type        = string
-  default     = "devlake"  # Anpassen an deinen tatsächlichen Namespace
+  default     = "grafana"  # Korrigiert - beide Services sind im grafana Namespace
 }
 
 variable "devlake_service_name" {
   description = "Name des DevLake-Services"
   type        = string
-  default     = "devlake"  # Anpassen an deinen tatsächlichen Service-Namen
+  default     = "devlake-lake"  # Korrigiert nach tatsächlichem Service-Namen
 }
 
 variable "devlake_service_port" {
   description = "Port des DevLake-Services"
   type        = number
-  default     = 80  # Anpassen an deinen tatsächlichen Service-Port
+  default     = 8080  # Korrigiert nach tatsächlichem Service-Port
 }
