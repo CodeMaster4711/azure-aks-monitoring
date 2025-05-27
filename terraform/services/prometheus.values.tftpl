@@ -18,7 +18,7 @@ grafana:
     enabled: true
   grafana.ini:
     server:
-      root_url: http://localhost:3000
+      root_url: https://devlake-aks-1.westeurope.cloudapp.azure.com/grafana
   sidecar:
     datasources:
       skipReload: false
@@ -36,3 +36,8 @@ grafana:
       secureJsonData:
         password: $${MYSQL_PASSWORD}
       editable: false
+  ingress:
+    enabled: true
+    hosts:
+      - devlake-aks-1.westeurope.cloudapp.azure.com
+    path: /grafana
