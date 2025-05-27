@@ -1,0 +1,68 @@
+name: 'Get AKS Ingress IP'
+
+on:
+  push:
+    branches:
+      - 22-depl-access  # Oder andere Branch-Namen nach Bedarf
+  workflow_dispatch: # Erlaubt manuelles Auslösen
+
+jobs:
+  get-ingress-ip:
+    name: 'Get Ingress IP Address'
+    runs-on: ubuntu-latest
+
+    env:
+      AKS_RESOURCE_GROUP: devlake-rg  # Setze deine Resource Group hier
+      AKS_CLUSTER_NAME: devlake-aks-1  # Setze deinen Cluster-Namen hier
+      INGRESS_NAMESPACE: ingress-nginx  # Namespace des Ingress Controllers
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: Login to Azure
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get AKS Credentials
+        run: |
+          az aks get-credentials --resource-group ${{ env.AKS_RESOURCE_GROUP }} --name ${{ env.AKS_CLUSTER_NAME }} --admin
+
+      - name: Wait for Ingress IP (30s)
+        run: |
+          echo "Warte 30 Sekunden, bis die Ingress-IP vollständig zugewiesen wurde..."
+          sleep 30
+
+      - name: Get Ingress IP Address
+        id: get-ip
+        run: |
+          INGRESS_IP=$(kubectl get svc -n ${{ env.INGRESS_NAMESPACE }} nginx-ingress-ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          
+          if [ -z "$INGRESS_IP" ]; then
+            echo "Keine Ingress-IP gefunden. Überprüfe den Service-Namen und Namespace."
+            kubectl get svc -n ${{ env.INGRESS_NAMESPACE }} -o wide
+            exit 1
+          fi
+          
+          echo "INGRESS_IP=$INGRESS_IP" >> $GITHUB_ENV
+          echo "ingress_ip=$INGRESS_IP" >> $GITHUB_OUTPUT
+          
+          echo "=========================================="
+          echo "Externe IP-Adresse des Ingress: $INGRESS_IP"
+          echo "=========================================="
+          
+          # Ausgabe der verfügbaren Services
+          echo "Verfügbare Services:"
+          kubectl get svc -A
+
+      - name: Show Ingress URLs
+        run: |
+          echo "=========================================="
+          echo "Zugriffs-URLs:"
+          echo "Grafana: http://${{ env.INGRESS_IP }}/grafana"
+          echo "DevLake: http://${{ env.INGRESS_IP }}/devlake"
+          echo "=========================================="
