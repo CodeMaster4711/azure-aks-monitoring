@@ -1,7 +1,3 @@
-variable "resource_group_name" {
-  description = "Name of the resource group"
-  default     = "aks-resource-group" #TODO: Change to your preferred resource group name
-}
 
 variable "location" {
   description = "Azure region for resources"

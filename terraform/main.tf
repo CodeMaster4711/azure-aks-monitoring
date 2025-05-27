@@ -26,8 +26,20 @@ module "azure_aks" {
   cluster_name_prefix = "devlake-aks"
   kubernetes_version  = "1.33.0"
   node_count          = var.node_count
-  vm_size             = "Standard_B2_v2"
+  vm_size             = "Standard_B2s" 
   environment         = "development"
+}
+
+module "ingress_controller" {
+  source = "./ingress-controller"
+
+ 
+  ingress_nginx_helm_version = "4.7.1"  
+  namespace                  = "ingress-nginx"
+  replica_count              = 1
+  additional_values          = ""  
+  
+  depends_on = [module.azure_aks]
 }
 
 # Kubernetes Provider konfigurieren
