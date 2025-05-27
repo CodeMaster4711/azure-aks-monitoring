@@ -16,3 +16,37 @@ variable "grafana_admin_password" {
   default     = "admin"
   sensitive   = true
 }
+
+
+#INGRESS CONFIG
+
+variable "grafana_service_name" {
+  description = "Name des Grafana-Services"
+  type        = string
+  default     = "devlake-grafana"
+}
+
+variable "grafana_service_port" {
+  description = "Port des Grafana-Services"
+  type        = number
+  default     = 80
+}
+
+# DevLake Variablen
+variable "devlake_namespace" {
+  description = "Namespace des DevLake-Services"
+  type        = string
+  default     = "grafana"
+}
+
+variable "devlake_service_name" {
+  description = "Name des DevLake-Services"
+  type        = string
+  default     = "devlake-lake"
+}
+
+variable "devlake_service_port" {
+  description = "Port des DevLake-Services"
+  type        = number
+  default     = 8080
+}

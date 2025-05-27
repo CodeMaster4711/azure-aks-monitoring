@@ -1,53 +1,28 @@
-resource "kubernetes_ingress_v1" "grafana_devlake_ingress" {
+# Grafana Ingress Resource mit optimierter URL-Konfiguration
+resource "kubernetes_ingress_v1" "grafana_ingress" {
   metadata {
-    name      = "grafana-devlake-ingress"
-    namespace = kubernetes_namespace.grafana.metadata[0].name
+    name      = "grafana-ingress"
+    namespace = var.grafana_namespace
     annotations = {
-      "kubernetes.io/ingress.class"                 = "nginx"
-      "nginx.ingress.kubernetes.io/rewrite-target"  = "/$2"
-      "nginx.ingress.kubernetes.io/use-regex"       = "true"
-      "nginx.ingress.kubernetes.io/ssl-redirect"    = "false"
+      "nginx.ingress.kubernetes.io/rewrite-target" = "/$2"
+      "nginx.ingress.kubernetes.io/use-regex" = "true"
     }
   }
 
   spec {
+    ingress_class_name = "nginx"
+    
     rule {
       http {
         path {
           path      = "/grafana(/|$)(.*)"
           path_type = "Prefix"
+          
           backend {
             service {
-              name = "prometheus-grafana"
+              name = var.grafana_service_name
               port {
-                number = 80
-              }
-            }
-          }
-        }
-        
-        path {
-          path      = "/devlake(/|$)(.*)"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = "devlake-ui"
-              port {
-                number = 80
-              }
-            }
-          }
-        }
-
-        # Default path for root
-        path {
-          path      = "/"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = "prometheus-grafana"
-              port {
-                number = 80
+                number = var.grafana_service_port
               }
             }
           }
@@ -55,9 +30,42 @@ resource "kubernetes_ingress_v1" "grafana_devlake_ingress" {
       }
     }
   }
+  
+  # depends_on Block entfernt
+}
 
-  depends_on = [
-    helm_release.grafana,
-    helm_release.devlake
-  ]
+# DevLake Ingress Resource mit optimierter URL-Konfiguration
+resource "kubernetes_ingress_v1" "devlake_ingress" {
+  metadata {
+    name      = "devlake-ingress"
+    namespace = var.devlake_namespace
+    annotations = {
+      "nginx.ingress.kubernetes.io/rewrite-target" = "/$2"
+      "nginx.ingress.kubernetes.io/use-regex" = "true"
+    }
+  }
+
+  spec {
+    ingress_class_name = "nginx"
+    
+    rule {
+      http {
+        path {
+          path      = "/devlake(/|$)(.*)"
+          path_type = "Prefix"
+          
+          backend {
+            service {
+              name = var.devlake_service_name
+              port {
+                number = var.devlake_service_port
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  # depends_on Block entfernt
 }
