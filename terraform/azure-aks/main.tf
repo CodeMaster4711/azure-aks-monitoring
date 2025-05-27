@@ -24,6 +24,17 @@ resource "azurerm_kubernetes_cluster" "aks" {
     type = "SystemAssigned"
   }
 
+  network_profile {
+    network_plugin     = "azure"
+    load_balancer_sku  = "Standard"
+    outbound_type      = "loadBalancer"
+    
+    load_balancer_profile {
+      managed_outbound_ip_count = 0
+      outbound_ip_address_ids   = [azurerm_public_ip.public_ip.id]
+    }
+  }
+
   tags = {
     Environment = var.environment
   }

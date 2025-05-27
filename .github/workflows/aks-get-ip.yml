@@ -47,31 +47,6 @@ jobs:
           echo "$PUBLIC_IPS" | jq -r '.[] | "Name: \(.Name), IP: \(.IPAddress), FQDN: \(.FQDN)"'
           echo "=========================================="
 
-      # Test der FQDNs
-      - name: Test FQDNs
-        run: |
-          echo "=========================================="
-          echo "Test der konfigurierten FQDNs:"
-          
-          # Extrahiere FQDNs aus Public IPs
-          FQDNS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].dnsSettings.fqdn" -o tsv)
-          
-          if [ -z "$FQDNS" ]; then
-            echo "Keine FQDNs gefunden!"
-          else
-            for fqdn in $FQDNS; do
-              echo "Teste $fqdn:"
-              if host $fqdn > /dev/null 2>&1; then
-                echo "✅ DNS auflösbar für $fqdn"
-                echo "HTTP Check:"
-                curl -s -I http://$fqdn/ || echo "Anfrage fehlgeschlagen"
-              else
-                echo "❌ DNS nicht auflösbar für $fqdn"
-              fi
-              echo ""
-            done
-          fi
-          echo "=========================================="
 
       - name: Get Ingress IP Address
         id: get-ip

@@ -62,6 +62,9 @@ jobs:
           
           echo "🔍 Liste vorhandene Container Registries in der Ressourcengruppe $RESOURCE_GROUP:"
           az acr list --resource-group $RESOURCE_GROUP --query "[].{Name:name, Status:status}" -o table || echo "Keine Container Registries gefunden"
+          
+          echo "🔍 Liste vorhandene Public IPs in der Ressourcengruppe $RESOURCE_GROUP:"
+          az network public-ip list --resource-group $RESOURCE_GROUP --query "[].{Name:name, IPAddress:ipAddress}" -o table || echo "Keine Public IPs gefunden"
 
       # SPEZIFISCHER MODUS: Löschen eines bestimmten Containers
       - name: Lösche spezifischen AKS Cluster
@@ -88,6 +91,25 @@ jobs:
             echo "Löschvorgang für Container Instance '$CONTAINER_NAME' abgeschlossen."
           else
             echo "Container Instance '$CONTAINER_NAME' existiert nicht in der Ressourcengruppe $RESOURCE_GROUP"
+          fi
+          
+      - name: Lösche zugehörige Public IPs im spezifischen Modus
+        if: env.DELETE_MODE == 'specific' && env.CONTAINER_NAME != ''
+        run: |
+          echo "🗑️ Suche und lösche Public IPs, die zu $CONTAINER_NAME gehören..."
+          # Extrahiere Basis-Namen für IP-Suche (z.B. aus "devlake-aks-1" wird "devlake-aks-ip")
+          BASE_NAME=$(echo "$CONTAINER_NAME" | sed 's/-[0-9]*$/-ip/')
+          echo "Suche nach Public IPs mit dem Namen: $BASE_NAME"
+          
+          IP_EXISTS=$(az network public-ip list --resource-group $RESOURCE_GROUP --query "[?contains(name, '$BASE_NAME')].name" -o tsv)
+          if [ -n "$IP_EXISTS" ]; then
+            for IP in $IP_EXISTS; do
+              echo "Public IP '$IP' gefunden, starte Löschvorgang..."
+              az network public-ip delete --resource-group $RESOURCE_GROUP --name "$IP"
+              echo "Löschvorgang für Public IP '$IP' abgeschlossen."
+            done
+          else
+            echo "Keine zugehörigen Public IPs gefunden für $CONTAINER_NAME"
           fi
 
       # VOLLSTÄNDIGER MODUS: Löschen aller Ressourcen
@@ -163,6 +185,21 @@ jobs:
             echo "Keine Container Instances in der Ressourcengruppe $RESOURCE_GROUP gefunden"
           fi
           
+      - name: Lösche alle Public IPs mit devlake-aks Prefix
+        if: env.DELETE_MODE == 'all'
+        run: |
+          echo "🗑️ Lösche alle Public IPs mit Präfix 'devlake-aks'..."
+          PUBLIC_IPS=$(az network public-ip list --resource-group $RESOURCE_GROUP --query "[?starts_with(name, 'devlake-aks')].name" -o tsv)
+          if [ -n "$PUBLIC_IPS" ]; then
+            for IP in $PUBLIC_IPS; do
+              echo "Lösche Public IP: $IP"
+              az network public-ip delete --resource-group $RESOURCE_GROUP --name "$IP"
+              echo "Löschvorgang für Public IP '$IP' abgeschlossen."
+            done
+          else
+            echo "Keine Public IPs mit dem Präfix 'devlake-aks' in der Ressourcengruppe $RESOURCE_GROUP gefunden"
+          fi
+          
       # Verifikation der Löschvorgänge
       - name: Warte auf Abschluss der Löschvorgänge
         run: |
@@ -181,13 +218,17 @@ jobs:
             echo "🔍 Prüfe auf verbleibende Container Registries..."
             ACR_REMAINING=$(az acr list --resource-group $RESOURCE_GROUP --query "[].name" -o tsv)
             
-            if [ -z "$AKS_REMAINING" ] && [ -z "$CI_REMAINING" ] && [ -z "$ACR_REMAINING" ]; then
-              echo "✅ Alle Container-bezogenen Ressourcen wurden erfolgreich gelöscht"
+            echo "🔍 Prüfe auf verbleibende Public IPs mit dem Prefix 'devlake-aks'..."
+            IP_REMAINING=$(az network public-ip list --resource-group $RESOURCE_GROUP --query "[?starts_with(name, 'devlake-aks')].name" -o tsv)
+            
+            if [ -z "$AKS_REMAINING" ] && [ -z "$CI_REMAINING" ] && [ -z "$ACR_REMAINING" ] && [ -z "$IP_REMAINING" ]; then
+              echo "✅ Alle Container-bezogenen Ressourcen und Public IPs wurden erfolgreich gelöscht"
             else
               echo "⚠️ Es sind noch Ressourcen vorhanden:"
               [ -n "$AKS_REMAINING" ] && echo "AKS Cluster: $AKS_REMAINING"
               [ -n "$CI_REMAINING" ] && echo "Container Instances: $CI_REMAINING"
               [ -n "$ACR_REMAINING" ] && echo "Container Registries: $ACR_REMAINING"
+              [ -n "$IP_REMAINING" ] && echo "Public IPs: $IP_REMAINING"
               
               echo "📢 Löschvorgänge wurden gestartet, aber einige Ressourcen benötigen möglicherweise mehr Zeit für die vollständige Löschung."
               echo "Prüfen Sie später den Status der Ressourcen oder führen Sie die Pipeline erneut aus."
@@ -204,12 +245,17 @@ jobs:
               AKS_EXISTS=$(az aks list --resource-group $RESOURCE_GROUP --query "[?name=='$CONTAINER_NAME'].name" -o tsv 2>/dev/null || echo "")
               CONTAINER_EXISTS=$(az container show --resource-group $RESOURCE_GROUP --name $CONTAINER_NAME --query name -o tsv 2>/dev/null || echo "")
               
-              if [ -z "$AKS_EXISTS" ] && [ -z "$CONTAINER_EXISTS" ]; then
-                echo "✅ Container '$CONTAINER_NAME' wurde erfolgreich gelöscht"
+              # Extrahiere Basis-Namen für IP-Prüfung
+              BASE_NAME=$(echo "$CONTAINER_NAME" | sed 's/-[0-9]*$/-ip/')
+              IP_EXISTS=$(az network public-ip list --resource-group $RESOURCE_GROUP --query "[?contains(name, '$BASE_NAME')].name" -o tsv)
+              
+              if [ -z "$AKS_EXISTS" ] && [ -z "$CONTAINER_EXISTS" ] && [ -z "$IP_EXISTS" ]; then
+                echo "✅ Container '$CONTAINER_NAME' und zugehörige Ressourcen wurden erfolgreich gelöscht"
               else
-                echo "⚠️ Container '$CONTAINER_NAME' existiert möglicherweise noch"
+                echo "⚠️ Container '$CONTAINER_NAME' oder zugehörige Ressourcen existieren möglicherweise noch"
                 [ -n "$AKS_EXISTS" ] && echo "AKS Cluster '$CONTAINER_NAME' existiert noch"
                 [ -n "$CONTAINER_EXISTS" ] && echo "Container Instance '$CONTAINER_NAME' existiert noch"
+                [ -n "$IP_EXISTS" ] && echo "Zugehörige Public IPs existieren noch: $IP_EXISTS"
                 echo "📢 Löschvorgänge wurden gestartet, aber es kann einige Zeit dauern, bis die Ressourcen vollständig gelöscht sind."
               fi
             fi
