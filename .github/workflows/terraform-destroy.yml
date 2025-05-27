@@ -118,7 +118,7 @@ jobs:
         if: env.DELETE_MODE == 'all'
         uses: hashicorp/setup-terraform@v2
         with:
-          terraform_version: 1.5.0
+          terraform_version: 1.11.0
 
       - name: Terraform Init
         if: env.DELETE_MODE == 'all'
