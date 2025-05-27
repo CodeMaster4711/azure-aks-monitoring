@@ -38,6 +38,41 @@ jobs:
           echo "Warte 30 Sekunden, bis die Ingress-IP vollständig zugewiesen wurde..."
           sleep 30
 
+      # Neuer Schritt: Hole alle statischen IP-Adressen der Ressourcengruppe
+      - name: Get Static Public IPs
+        run: |
+          echo "=========================================="
+          echo "Statische öffentliche IP-Adressen:"
+          PUBLIC_IPS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].{Name:name,IPAddress:ipAddress,FQDN:dnsSettings.fqdn}" -o json)
+          echo "$PUBLIC_IPS" | jq -r '.[] | "Name: \(.Name), IP: \(.IPAddress), FQDN: \(.FQDN)"'
+          echo "=========================================="
+
+      # Test der FQDNs
+      - name: Test FQDNs
+        run: |
+          echo "=========================================="
+          echo "Test der konfigurierten FQDNs:"
+          
+          # Extrahiere FQDNs aus Public IPs
+          FQDNS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].dnsSettings.fqdn" -o tsv)
+          
+          if [ -z "$FQDNS" ]; then
+            echo "Keine FQDNs gefunden!"
+          else
+            for fqdn in $FQDNS; do
+              echo "Teste $fqdn:"
+              if host $fqdn > /dev/null 2>&1; then
+                echo "✅ DNS auflösbar für $fqdn"
+                echo "HTTP Check:"
+                curl -s -I http://$fqdn/ || echo "Anfrage fehlgeschlagen"
+              else
+                echo "❌ DNS nicht auflösbar für $fqdn"
+              fi
+              echo ""
+            done
+          fi
+          echo "=========================================="
+
       - name: Get Ingress IP Address
         id: get-ip
         run: |
@@ -126,6 +161,31 @@ jobs:
           fi
           echo "=========================================="
 
+      # Neuer Schritt: Prüfung der Service zu Public IP-Zuordnungen
+      - name: Check Service-IP Mappings
+        run: |
+          echo "=========================================="
+          echo "Prüfung der Service zu Public IP-Zuordnungen:"
+          
+          # Liste der Services mit externen IPs
+          echo "Services mit externen IPs:"
+          kubectl get svc --all-namespaces -o json | jq '.items[] | select(.status.loadBalancer.ingress != null) | {name:.metadata.name, namespace:.metadata.namespace, ip:.status.loadBalancer.ingress[0].ip}'
+          
+          # Vergleiche mit Azure Public IPs
+          echo "Vergleich mit Azure Public IPs:"
+          AZURE_IPS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].ipAddress" -o tsv)
+          
+          for ip in $AZURE_IPS; do
+            service=$(kubectl get svc --all-namespaces -o json | jq -r --arg IP "$ip" '.items[] | select(.status.loadBalancer.ingress != null and .status.loadBalancer.ingress[0].ip == $IP) | "\(.metadata.namespace)/\(.metadata.name)"')
+            
+            if [ ! -z "$service" ]; then
+              echo "IP $ip ist zugeordnet zu Service: $service"
+            else
+              echo "IP $ip ist keinem Service zugeordnet"
+            fi
+          done
+          echo "=========================================="
+
       - name: Check Ingress Controller Config
         run: |
           echo "=========================================="
@@ -153,6 +213,14 @@ jobs:
           echo "Alternative URLs (ohne Pfad-Präfix):"
           echo "Grafana: http://${{ env.INGRESS_IP }}/"
           echo "DevLake: http://${{ env.INGRESS_IP }}/"
+          
+          # URLs mit FQDNs
+          echo "URLs mit FQDNs:"
+          FQDNS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].dnsSettings.fqdn" -o tsv)
+          for fqdn in $FQDNS; do
+            echo "Grafana über FQDN: http://$fqdn/grafana"
+            echo "DevLake über FQDN: http://$fqdn/devlake"
+          done
           echo "=========================================="
 
       - name: Run curl Test
@@ -169,4 +237,13 @@ jobs:
           
           echo "Test /devlake:"
           curl -s -I http://${{ env.INGRESS_IP }}/devlake || echo "Anfrage fehlgeschlagen"
+          
+          # Teste alle FQDNs
+          FQDNS=$(az network public-ip list -g ${{ env.AKS_RESOURCE_GROUP }} --query "[].dnsSettings.fqdn" -o tsv)
+          for fqdn in $FQDNS; do
+            echo "Test FQDN $fqdn:"
+            curl -s -I http://$fqdn/ || echo "Anfrage fehlgeschlagen"
+            curl -s -I http://$fqdn/grafana || echo "Anfrage fehlgeschlagen"
+            curl -s -I http://$fqdn/devlake || echo "Anfrage fehlgeschlagen"
+          done
           echo "=========================================="
