@@ -30,7 +30,6 @@ resource "azurerm_kubernetes_cluster" "aks" {
     outbound_type      = "loadBalancer"
     
     load_balancer_profile {
-      managed_outbound_ip_count = 0
       outbound_ip_address_ids   = [azurerm_public_ip.public_ip.id]
     }
   }
