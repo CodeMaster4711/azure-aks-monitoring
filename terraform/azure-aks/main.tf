@@ -81,7 +81,16 @@ output "kube_configs" {
   sensitive = true
 }
 
-# Output für die IP-Adressen hinzufügen
-output "public_ip_addresses" {
-  value = [for ip in azurerm_public_ip.public_ip : ip.ip_address]
+
+# Export der Public IP als Output
+output "public_ip_address" {
+  value = azurerm_public_ip.public_ip.ip_address
+}
+
+output "node_resource_group" {
+  value = azurerm_kubernetes_cluster.aks[0].node_resource_group
+}
+
+output "domain_name" {
+  value = azurerm_public_ip.public_ip.fqdn
 }

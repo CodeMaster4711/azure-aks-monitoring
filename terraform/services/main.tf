@@ -74,8 +74,7 @@ module "dashboards" {
 
 locals {
   # Den FQDN der ersten IP-Adresse aus dem Modul erhalten
-  domain_name = "${var.cluster_name_prefix}-1.${var.location}.cloudapp.azure.com"
-  
+  domain_name = var.domain_name
   # Template-Dateien mit Werten füllen
   prometheus_values = templatefile("${path.module}/prometheus.values.tftpl", {
     domain_name = local.domain_name,

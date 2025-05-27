@@ -28,3 +28,7 @@ variable "location" {
   type        = string
   default     = "westeurope"
 }
+
+variable "domain_name" {
+  type = string
+}
