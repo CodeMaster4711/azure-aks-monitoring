@@ -29,6 +29,17 @@ resource "azurerm_kubernetes_cluster" "aks" {
   }
 }
 
+# Static public IP for each AKS cluster
+resource "azurerm_public_ip" "public_ip" {
+  count               = var.node_count
+  name                = "${var.cluster_name_prefix}-ip-${count.index + 1}"
+  location            = data.azurerm_resource_group.aks_rg.location
+  resource_group_name = data.azurerm_resource_group.aks_rg.name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+  domain_name_label   = "${var.cluster_name_prefix}-${count.index + 1}"
+}
+
 # Lokale Datei mit kubeconfig für jeden Cluster
 resource "local_file" "kubeconfig" {
   count    = length(azurerm_kubernetes_cluster.aks)
@@ -68,4 +79,9 @@ output "cluster_ids" {
 output "kube_configs" {
   value     = [for cluster in azurerm_kubernetes_cluster.aks : cluster.kube_config_raw]
   sensitive = true
+}
+
+# Output für die IP-Adressen hinzufügen
+output "public_ip_addresses" {
+  value = [for ip in azurerm_public_ip.public_ip : ip.ip_address]
 }

@@ -17,4 +17,14 @@ variable "grafana_admin_password" {
   sensitive   = true
 }
 
+variable "cluster_name_prefix" {
+  description = "Präfix für den Clusternamen, wird für den FQDN verwendet"
+  type        = string
+  default     = "devlake"
+}
 
+variable "location" {
+  description = "Azure-Region für den Cluster"
+  type        = string
+  default     = "westeurope"
+}

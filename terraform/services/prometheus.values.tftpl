@@ -18,7 +18,7 @@ grafana:
     enabled: true
   grafana.ini:
     server:
-      root_url: https://devlake-aks-1.westeurope.cloudapp.azure.com/grafana
+      root_url: https://${domain_name}/grafana
   sidecar:
     datasources:
       skipReload: false
@@ -39,5 +39,5 @@ grafana:
   ingress:
     enabled: true
     hosts:
-      - devlake-aks-1.westeurope.cloudapp.azure.com
+       - ${domain_name}
     path: /grafana

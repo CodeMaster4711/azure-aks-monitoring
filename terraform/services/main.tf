@@ -72,6 +72,23 @@ module "dashboards" {
 
 }
 
+locals {
+  # Den FQDN der ersten IP-Adresse aus dem Modul erhalten
+  domain_name = "${var.cluster_name_prefix}-1.${var.location}.cloudapp.azure.com"
+  
+  # Template-Dateien mit Werten füllen
+  prometheus_values = templatefile("${path.module}/prometheus.values.tftpl", {
+    domain_name = local.domain_name,
+    GRAFANA_ADMIN_USER = var.grafana_admin_user,
+    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password
+    # Weitere benötigte Variablen
+  })
+  
+  devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
+    # Hier die entsprechenden Variablen für DevLake einfügen
+    # Möglicherweise möchten Sie auch für DevLake die domain_name verwenden
+  })
+}
 
 # Deploy Grafana using Helm
 resource "helm_release" "grafana" {
@@ -79,11 +96,7 @@ resource "helm_release" "grafana" {
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
   namespace  = kubernetes_namespace.grafana.metadata[0].name
-  values     = [templatefile("${path.module}/prometheus.values.tftpl", {
-    GRAFANA_ADMIN_USER     = var.grafana_admin_user,
-    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password,
-  })]
-
+  values = [local.prometheus_values]
 }
 resource "helm_release" "devlake" {
   name       = "devlake"
