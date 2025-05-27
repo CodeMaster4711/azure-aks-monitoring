@@ -3,8 +3,8 @@ name: 'Get AKS Ingress IP'
 on:
   push:
     branches:
-      - 22-depl-access  # Oder andere Branch-Namen nach Bedarf
-  workflow_dispatch: # Erlaubt manuelles Auslösen
+      - 22-depl-access 
+  workflow_dispatch: 
 
 jobs:
   get-ingress-ip:
@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      AKS_RESOURCE_GROUP: devlake-rg  # Setze deine Resource Group hier
-      AKS_CLUSTER_NAME: devlake-aks-1  # Setze deinen Cluster-Namen hier
+      AKS_RESOURCE_GROUP: rg-jung-stillecke
+      AKS_CLUSTER_NAME: devlake-aks-1  
       INGRESS_NAMESPACE: ingress-nginx  # Namespace des Ingress Controllers
 
     steps:
@@ -23,7 +23,10 @@ jobs:
       - name: Login to Azure
         uses: azure/login@v1
         with:
-          creds: ${{ secrets.AZURE_CREDENTIALS }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
 
       - name: Setup kubectl
         uses: azure/setup-kubectl@v3
