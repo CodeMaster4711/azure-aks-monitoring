@@ -84,8 +84,7 @@ locals {
   })
   
   devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
-    # Hier die entsprechenden Variablen für DevLake einfügen
-    # Möglicherweise möchten Sie auch für DevLake die domain_name verwenden
+    domain_name = var.domain_name
   })
 }
 
@@ -96,12 +95,6 @@ resource "helm_release" "grafana" {
   chart      = "kube-prometheus-stack"
   namespace  = kubernetes_namespace.grafana.metadata[0].name
   values = [local.prometheus_values]
-}
-locals {
-  devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
-    domain_name = var.domain_name  
-  
-  })
 }
 
 
