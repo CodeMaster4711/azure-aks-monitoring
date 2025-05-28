@@ -56,6 +56,8 @@ resource "local_file" "kubeconfig" {
   filename = "${path.module}/kubeconfig-${count.index + 1}.yaml"
 }
 
+
+
 # Outputs, die in der Hauptdatei verwendet werden
 output "host" {
   value     = azurerm_kubernetes_cluster.aks[0].kube_config.0.host
