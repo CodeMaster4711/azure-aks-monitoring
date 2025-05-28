@@ -97,6 +97,15 @@ resource "helm_release" "grafana" {
   namespace  = kubernetes_namespace.grafana.metadata[0].name
   values = [local.prometheus_values]
 }
+locals {
+  devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
+    domain_name = var.domain_name  
+  
+  })
+}
+
+
+
 resource "helm_release" "devlake" {
   name       = "devlake"
   repository = "https://apache.github.io/incubator-devlake-helm-chart"
@@ -111,7 +120,7 @@ resource "helm_release" "devlake" {
   
   # Then use values file for non-critical settings
   values     = [templatefile("${path.module}/devlake.values.tftpl", {
-    # Don't pass ENCRYPTION_SECRET here
-     MYSQL_PASSWORD = random_password.devlake_encryption_key.result
+    domain_name = var.domain_name
+    MYSQL_PASSWORD = random_password.devlake_encryption_key.result
   })]
 }
