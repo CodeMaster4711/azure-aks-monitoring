@@ -131,10 +131,10 @@ resource "kubernetes_ingress_v1" "grafana_ingress" {
     }
   }
   spec {
-    rules {
+    rule {
       host = var.domain_name
       http {
-        paths {
+        path {
           path      = "/grafana(/|$)(.*)"
           path_type = "Prefix"
           backend {
@@ -165,10 +165,10 @@ resource "kubernetes_ingress_v1" "devlake_ingress" {
     }
   }
   spec {
-    rules {
+    rule {
       host = var.domain_name
       http {
-        paths {
+        path {
           path      = "/devlake(/|$)(.*)"
           path_type = "Prefix"
           backend {
