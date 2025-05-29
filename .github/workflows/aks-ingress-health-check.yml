@@ -2,10 +2,7 @@
 name: AKS Ingress Health Check
 
 on:
-  workflow_dispatch: # Ermöglicht manuelles Starten der Pipeline
-  # push:
-  #   branches:
-  #     - main # Kann aktiviert werden, um bei jedem Push auf 'main' zu laufen
+  push:
 
 env:
   # === KONFIGURIERBARE VARIABLEN ANPASSEN ===

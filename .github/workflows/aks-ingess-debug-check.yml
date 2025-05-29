@@ -2,7 +2,7 @@
 name: AKS Ingress Debug Checks
 
 on:
-  workflow_dispatch: # Ermöglicht manuelles Starten der Pipeline
+  push:
 
 env:
   # === KONFIGURIERBARE VARIABLEN ANPASSEN ===
