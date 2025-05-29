@@ -21,6 +21,8 @@ resource "helm_release" "nginx_ingress" {
           externalTrafficPolicy = "Local"
           annotations = {
             "service.beta.kubernetes.io/azure-load-balancer-resource-group" = "rg-jung-stillecke"
+            "service.beta.kubernetes.io/azure-pip-name" = "devlake-aks-ip" 
+            "service.beta.kubernetes.io/azure-dns-label-name" = "devlake-aks" 
           }
         }
       }
