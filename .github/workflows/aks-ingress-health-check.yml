@@ -1,0 +1,133 @@
+# .github/workflows/aks-ingress-health-check.yml
+name: AKS Ingress Health Check
+
+on:
+  workflow_dispatch: # Ermöglicht manuelles Starten der Pipeline
+  # push:
+  #   branches:
+  #     - main # Kann aktiviert werden, um bei jedem Push auf 'main' zu laufen
+
+env:
+  # === KONFIGURIERBARE VARIABLEN ANPASSEN ===
+  AKS_RESOURCE_GROUP: 'rg-jung-stillecke' # Ressourcengruppe Ihres AKS-Clusters
+  AKS_CLUSTER_NAME: 'devlake-aks-1' # Name Ihres AKS-Clusters
+  INGRESS_NAMESPACE: 'ingress-nginx' # Namespace, in dem Ihr NGINX Ingress Controller läuft
+  INGRESS_SERVICE_LABEL: 'app.kubernetes.io/name=ingress-nginx' # Label Selector für Ihren Ingress Controller Service (meist 'app.kubernetes.io/name=ingress-nginx')
+ 
+jobs:
+  check-ingress-health:
+    runs-on: ubuntu-latest # Oder ein anderer Runner-Typ
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v2
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    - name: Get AKS Credentials
+      run: |
+        echo "Retrieving AKS credentials..."
+        az aks get-credentials --resource-group ${{ env.AKS_RESOURCE_GROUP }} --name ${{ env.AKS_CLUSTER_NAME }} --admin --overwrite-existing
+
+    - name: 1. Check Ingress Controller Service Status
+      id: check_ingress_service
+      run: |
+        echo "--- Checking Ingress Controller Service Status ---"
+        INGRESS_SVC_OUTPUT=$(kubectl get svc -n ${{ env.INGRESS_NAMESPACE }} -l ${{ env.INGRESS_SERVICE_LABEL }} -o json)
+        echo "$INGRESS_SVC_OUTPUT" | jq .
+
+        EXTERNAL_IP=$(echo "$INGRESS_SVC_OUTPUT" | jq -r '.items[0].status.loadBalancer.ingress[0].ip')
+
+        if [[ "$EXTERNAL_IP" == "null" || -z "$EXTERNAL_IP" ]]; then
+          echo "::error::EXTERNAL IP IS PENDING! Load Balancer not provisioned or IP not assigned."
+          echo "Please check: AKS Managed Identity permissions (Network Contributor on Public IP RG), Subnet capacity, and Load Balancer events."
+          kubectl describe svc -n ${{ env.INGRESS_NAMESPACE }} -l ${{ env.INGRESS_SERVICE_LABEL }} # Get service events for more details
+          exit 1 # Task will fail if IP is pending
+        else
+          echo "::notice file=main.sh,line=1::Ingress Controller Service has external IP: $EXTERNAL_IP"
+          echo "ingressExternalIP=$EXTERNAL_IP" >> $GITHUB_OUTPUT # Make IP available to subsequent steps
+        fi
+      # Continue even if this step fails, so subsequent checks can still run if needed (optional)
+      # continue-on-error: true
+
+    - name: 2. Check Ingress Controller Pods Status
+      run: |
+        echo "--- Checking Ingress Controller Pods Status ---"
+        # Prüft, ob alle Pods 'Running' sind
+        UNREADY_PODS=$(kubectl get pods -n ${{ env.INGRESS_NAMESPACE }} -l ${{ env.INGRESS_SERVICE_LABEL }} --field-selector=status.phase!=Running -o name | wc -l)
+        if [ "$UNREADY_PODS" -ne 0 ]; then
+          echo "::error::Some Ingress Controller Pods are NOT running! Please investigate."
+          kubectl get pods -n ${{ env.INGRESS_NAMESPACE }} -l ${{ env.INGRESS_SERVICE_LABEL }}
+          exit 1
+        else
+          echo "::notice::All Ingress Controller Pods are running."
+        fi
+
+    - name: 3. Check Ingress Resource Status (Basic Check)
+      run: |
+        echo "--- Checking Ingress Resource Status ---"
+        # Überprüft, ob Ingress-Ressourcen vorhanden sind und Events haben
+        INGRESSES=$(kubectl get ingress -A -o custom-columns=NAMESPACE:.metadata.namespace,NAME:.metadata.name --no-headers)
+        if [ -z "$INGRESSES" ]; then
+          echo "::warning::No Ingress resources found in the cluster. Ensure your application Ingress is deployed."
+        else
+          echo "Found Ingress resources:"
+          echo "$INGRESSES"
+          # Optional: detailliertere Überprüfung für spezifische Ingress-Ressourcen
+          # kubectl describe ingress <your-grafana-ingress-name> -n <your-grafana-namespace>
+        fi
+
+    - name: 4. Check DNS Resolution (Optional - Requires Public IP)
+      if: steps.check_ingress_service.outputs.ingressExternalIP != 'pending' && steps.check_ingress_service.outcome == 'success'
+      run: |
+        echo "--- Checking DNS Resolution ---"
+        if [ -n "${{ steps.check_ingress_service.outputs.ingressExternalIP }}" ]; then
+          PUBLIC_IP="${{ steps.check_ingress_service.outputs.ingressExternalIP }}"
+          echo "Public IP detected: $PUBLIC_IP"
+          # Ersetzen Sie 'yourdomain.com' durch Ihre tatsächliche Domain
+          # Wenn Sie Host-basiertes Routing haben, z.B. grafana.yourdomain.com
+          DOMAIN_TO_CHECK="yourdomain.com" # Oder grafana.yourdomain.com
+          RESOLVED_IP=$(dig +short $DOMAIN_TO_CHECK)
+
+          if [ "$RESOLVED_IP" == "$PUBLIC_IP" ]; then
+            echo "::notice::DNS for $DOMAIN_TO_CHECK resolves correctly to $PUBLIC_IP."
+          else
+            echo "::warning::DNS for $DOMAIN_TO_CHECK resolves to $RESOLVED_IP, expected $PUBLIC_IP. Please check your DNS records."
+            # Optional: Hier könnte man einen Fehler ausgeben, wenn DNS kritisch ist
+            # exit 1
+          fi
+        else
+          echo "Skipping DNS check: No public IP available for Ingress Controller."
+        fi
+
+    - name: 5. Check Grafana Service and Pods Status (Example)
+      run: |
+        echo "--- Checking Grafana Service and Pods Status ---"
+        # Annahme: Ihr Grafana läuft im 'grafana' Namespace und der Service heißt 'grafana-service'
+        GRAFANA_NAMESPACE="grafana"
+        GRAFANA_SERVICE_NAME="grafana-service"
+        GRAFANA_APP_LABEL="app.kubernetes.io/name=grafana" # Oder das Label Ihrer Grafana-Pods
+
+        # Check Grafana Service
+        GRAFANA_SVC_TYPE=$(kubectl get svc $GRAFANA_SERVICE_NAME -n $GRAFANA_NAMESPACE -o jsonpath='{.spec.type}' 2>/dev/null)
+        if [ "$GRAFANA_SVC_TYPE" != "ClusterIP" ]; then
+          echo "::warning::Grafana Service type is '$GRAFANA_SVC_TYPE', expected 'ClusterIP' for Ingress exposure."
+        else
+          echo "Grafana Service '$GRAFANA_SERVICE_NAME' is correctly set to ClusterIP."
+        fi
+
+        # Check Grafana Pods
+        UNREADY_GRAFANA_PODS=$(kubectl get pods -n $GRAFANA_NAMESPACE -l $GRAFANA_APP_LABEL --field-selector=status.phase!=Running -o name | wc -l)
+        if [ "$UNREADY_GRAFANA_PODS" -ne 0 ]; then
+          echo "::error::Some Grafana Pods are NOT running! Please investigate."
+          kubectl get pods -n $GRAFANA_NAMESPACE -l $GRAFANA_APP_LABEL
+          exit 1
+        else
+          echo "::notice::All Grafana Pods are running."
+        fi
+        # Optional: Check DevLake Service and Pods similarly
