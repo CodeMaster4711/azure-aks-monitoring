@@ -2,10 +2,7 @@
 name: Check AKS Azure Permissions
 
 on:
-  workflow_dispatch: # Ermöglicht manuelles Starten der Pipeline
-  # push:
-  #   branches:
-  #     - main # Optional: Läuft bei jedem Push auf 'main'
+  push:
 
 env:
   # === KONFIGURIERBARE VARIABLEN ANPASSEN ===
