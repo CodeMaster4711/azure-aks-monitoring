@@ -11,23 +11,20 @@ resource "helm_release" "nginx_ingress" {
   version    = var.ingress_nginx_helm_version
   namespace  = var.namespace
 
-  set {
-    name  = "controller.replicaCount"
-    value = var.replica_count
-  }
-
-  set {
-    name  = "controller.service.externalTrafficPolicy"
-    value = "Local"
-  }
-  
-  set {
-    name  = "controller.service.loadBalancerIP"
-    value = var.static_ip
-  }
-
-
   values = [
+    yamlencode({
+      controller = {
+        replicaCount = var.replica_count
+        service = {
+          type = "LoadBalancer"
+          loadBalancerIP = var.static_ip
+          externalTrafficPolicy = "Local"
+          annotations = {
+            "service.beta.kubernetes.io/azure-load-balancer-resource-group" = "rg-jung-stillecke"
+          }
+        }
+      }
+    }),
     var.additional_values
   ]
 
