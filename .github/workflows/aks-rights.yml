@@ -1,0 +1,92 @@
+# .github/workflows/check-aks-permissions.yml
+name: Check AKS Azure Permissions
+
+on:
+  workflow_dispatch: # Ermöglicht manuelles Starten der Pipeline
+  # push:
+  #   branches:
+  #     - main # Optional: Läuft bei jedem Push auf 'main'
+
+env:
+  # === KONFIGURIERBARE VARIABLEN ANPASSEN ===
+  AKS_RESOURCE_GROUP: 'my-aks-rg' # Die Ressourcengruppe, in der Ihr AKS-Cluster liegt
+  AKS_CLUSTER_NAME: 'my-aks-cluster' # Der Name Ihres AKS-Clusters
+  # Die Ressourcengruppe, in der Ihre Public IP (devlake-aks-ip) liegt und wo die Berechtigung fehlt
+  TARGET_PUBLIC_IP_RESOURCE_GROUP: 'rg-jung-stillecke' # DIES MUSS ANPASSEN!
+
+jobs:
+  check-permissions:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Azure Login
+      uses: azure/login@v2
+      with:
+        client-id: ${{ secrets.AZURE_CLIENT_ID }}
+        tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+        subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    - name: Get AKS Managed Identity Principal ID
+      id: get_aks_identity
+      run: |
+        echo "Retrieving Managed Identity Principal ID for AKS cluster..."
+        # Verwende den AKS Cluster Namen und seine Ressourcengruppe, um die ID abzurufen
+        AKS_ID_PRINCIPAL_ID=$(az aks show \
+          --resource-group ${{ env.AKS_RESOURCE_GROUP }} \
+          --name ${{ env.AKS_CLUSTER_NAME }} \
+          --query identity.principalId -o tsv)
+
+        if [ -z "$AKS_ID_PRINCIPAL_ID" ]; then
+          echo "::error::Could not retrieve Managed Identity Principal ID for AKS cluster '${{ env.AKS_CLUSTER_NAME }}' in resource group '${{ env.AKS_RESOURCE_GROUP }}'."
+          echo "Please ensure the AKS cluster name and resource group are correct and the service principal has permissions to read AKS cluster details."
+          exit 1
+        fi
+        echo "AKS Managed Identity Principal ID: $AKS_ID_PRINCIPAL_ID"
+        echo "aksPrincipalId=$AKS_ID_PRINCIPAL_ID" >> $GITHUB_OUTPUT
+
+    - name: Check 'Network Contributor' Role Assignment on Public IP Resource Group
+      run: |
+        echo "--- Checking 'Network Contributor' role on resource group: ${{ env.TARGET_PUBLIC_IP_RESOURCE_GROUP }} ---"
+        
+        AKS_ID_PRINCIPAL_ID="${{ steps.get_aks_identity.outputs.aksPrincipalId }}"
+        TARGET_RG="${{ env.TARGET_PUBLIC_IP_RESOURCE_GROUP }}"
+        SUBSCRIPTION_ID="${{ secrets.AZURE_SUBSCRIPTION_ID }}"
+
+        if [ -z "$AKS_ID_PRINCIPAL_ID" ]; then
+            echo "::error::AKS Principal ID not found from previous step. Cannot perform role assignment check."
+            exit 1
+        fi
+
+        ROLE_ASSIGNMENT=$(az role assignment list \
+          --assignee "$AKS_ID_PRINCIPAL_ID" \
+          --role "Network Contributor" \
+          --resource-group "$TARGET_RG" \
+          --query '[].roleDefinitionName' -o tsv 2>&1) # Redirect stderr to stdout for error capture
+
+        if echo "$ROLE_ASSIGNMENT" | grep -q "AuthorizationFailed"; then
+          echo "::error::Failed to check role assignment due to authorization issues. Make sure your GitHub Service Principal has 'Role Based Access Control Administrator' or 'User Access Administrator' on the subscription."
+          echo "$ROLE_ASSIGNMENT" # Output the full error from Azure CLI
+          exit 1
+        elif echo "$ROLE_ASSIGNMENT" | grep -q "Network Contributor"; then
+          echo "::notice::SUCCESS: AKS Managed Identity HAS 'Network Contributor' role on '$TARGET_RG'."
+        else
+          echo "::error::FAILURE: AKS Managed Identity DOES NOT HAVE 'Network Contributor' role on '$TARGET_RG'!"
+          echo "This is the identified problem that causes the <pending> IP."
+          echo "To fix this, execute the following Azure CLI command:"
+          echo "az role assignment create \\"
+          echo "  --assignee $AKS_ID_PRINCIPAL_ID \\"
+          echo "  --role \"Network Contributor\" \\"
+          echo "  --scope /subscriptions/$SUBSCRIPTION_ID/resourceGroups/$TARGET_RG"
+          echo "After assigning the role, wait 5-10 minutes for replication, then restart your Ingress Controller pods:"
+          echo "kubectl rollout restart deployment -n ingress-nginx nginx-ingress-ingress-nginx-controller"
+          exit 1 # Make the pipeline fail to indicate the problem
+        fi
+
+    - name: Final Success Message (Only if all checks pass)
+      if: success()
+      run: |
+        echo "::notice::All necessary Azure permissions are correctly configured."
+        echo "If your Ingress IP is still <pending>, please re-check subnet capacity or Azure service limits."
