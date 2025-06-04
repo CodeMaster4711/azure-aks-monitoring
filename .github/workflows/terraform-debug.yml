@@ -1,0 +1,48 @@
+name: 'AKS Public IP Debug'
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  get-cluster-ips:
+    name: 'Get AKS Public IPs'
+    runs-on: ubuntu-latest
+
+    env:
+      AKS_RESOURCE_GROUP: 'rg-jung-stillecke'
+      AKS_CLUSTER_NAME: 'devlake-aks-1'
+      INGRESS_NAMESPACE: 'ingress-nginx'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v3
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}"}'
+
+      - name: Get AKS Credentials
+        run: |
+          az aks get-credentials --resource-group ${{ env.AKS_RESOURCE_GROUP }} --name ${{ env.AKS_CLUSTER_NAME }} --admin --overwrite-existing
+
+      - name: Get All Public IPs in Resource Group
+        run: |
+          echo "=== Alle Public IPs in der Ressourcengruppe ==="
+          az network public-ip list --resource-group ${{ env.AKS_RESOURCE_GROUP }} --output table
+
+      - name: Get Ingress Service IP
+        run: |
+          echo "=== Ingress Controller Service IP ==="
+          kubectl get svc -n ${{ env.INGRESS_NAMESPACE }} -o wide
+
+      - name: Get Load Balancer IPs
+        run: |
+          echo "=== Alle Load Balancer Services ==="
+          kubectl get svc --all-namespaces -o wide | grep LoadBalancer
+
+      - name: Show Specific Public IP Details
+        run: |
+          echo "=== Details für devlake-aks-ip ==="
+          az network public-ip show --resource-group ${{ env.AKS_RESOURCE_GROUP }} --name devlake-aks-ip --output table || echo "IP 'devlake-aks-ip' nicht gefunden"
