@@ -50,7 +50,7 @@ provider "helm" {
 
 module "services" {
   source = "./services"
-  domain_name = module.azure_aks.public_ip
+  domain_name = module.azure_aks.cluster_fqdn 
 
   depends_on = [module.azure_aks]
 }
