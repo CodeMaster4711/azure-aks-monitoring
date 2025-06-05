@@ -59,3 +59,30 @@ variable "devlake_service_port" {
   type        = number
   default     = 8080  # Korrigiert nach tatsächlichem Service-Port
 }
+
+variable "dns_prefix" {
+  description = "DNS Prefix für den Ingress Controller"
+  type        = string
+  default     = "devlake-aks" # Kann über main.tf überschrieben werden
+}
+
+variable "ingress_class" {
+  description = "Name der Ingress Class"
+  type        = string
+  default     = "nginx"
+}
+
+variable "cert_ns" {
+  type    = string
+  default = "cert-manager"
+}
+
+variable "cert_issuer_staging" {
+  type    = string
+  default = "letsencrypt-staging-issuer"
+}
+
+variable "cert_issuer_prod" {
+  type    = string
+  default = "letsencrypt-prod-issuer"
+}

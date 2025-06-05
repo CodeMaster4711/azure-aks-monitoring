@@ -25,29 +25,14 @@ resource "azurerm_kubernetes_cluster" "aks" {
   }
 
   network_profile {
-    network_plugin     = "azure"
-    load_balancer_sku  = "standard"
-    outbound_type      = "loadBalancer"
-    
-    load_balancer_profile {
-      outbound_ip_address_ids   = [azurerm_public_ip.public_ip.id]
-    }
+    network_plugin    = "kubenet"
+    load_balancer_sku = "standard"
   }
-
   tags = {
     Environment = var.environment
   }
 }
 
-# Static public IP for each AKS cluster
-resource "azurerm_public_ip" "public_ip" {
-  name                = "${var.cluster_name_prefix}-ip"
-  location            = data.azurerm_resource_group.aks_rg.location
-  resource_group_name = data.azurerm_resource_group.aks_rg.name
-  allocation_method   = "Static"
-  sku                 = "Standard"
-  domain_name_label   = "${var.cluster_name_prefix}"
-}
 
 # Lokale Datei mit kubeconfig für jeden Cluster
 resource "local_file" "kubeconfig" {

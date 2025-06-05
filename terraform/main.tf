@@ -33,11 +33,14 @@ module "azure_aks" {
 module "ingress_controller" {
   source = "./ingress-controller"
 
-  static_ip                  = module.azure_aks.public_ip_address
+  cert_issuer_staging        = var.cert_issuer_staging
+  cert_issuer_prod           = var.cert_issuer_prod
+  ingress_class              = var.ingress_class
   ingress_nginx_helm_version = "4.7.1"  
   namespace                  = "ingress-nginx"
   replica_count              = 1
-  additional_values          = ""  
+  additional_values          = "" 
+
   
   depends_on = [module.azure_aks]
 }
@@ -64,3 +67,4 @@ module "services" {
   source = "./services"
   domain_name = module.azure_aks.domain_name
 }
+
