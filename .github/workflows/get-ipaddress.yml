@@ -35,23 +35,32 @@ jobs:
         # Direkt auf die vordefinierten Umgebungsvariablen zugreifen
         az aks get-credentials --resource-group "$RESOURCE_GROUP" --name "$CLUSTER_NAME" --overwrite-existing
 
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y dnsutils
+
     - name: Get IP-Adresse und Domain
       run: |
-        # Get LoadBalancer IP
-        EXTERNAL_IP=$(kubectl get service -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "Keine IP gefunden")
+        # Get Cluster IP
+        CLUSTER_FQDN=$(az aks show -n "$CLUSTER_NAME" -g "$RESOURCE_GROUP" --query "fqdn" -o tsv 2>/dev/null || echo "Keine Domain gefunden")
+        CLUSTER_IP=$(dig +short $CLUSTER_FQDN 2>/dev/null || echo "Keine Cluster IP gefunden")
         
-        # Get domain from Azure DNS or use a predefined domain
-        DOMAIN=$(az aks show -n "$CLUSTER_NAME" -g "$RESOURCE_GROUP" --query "fqdn" -o tsv 2>/dev/null || echo "Keine Domain gefunden")
+        # Get LoadBalancer IP
+        EXTERNAL_IP=$(kubectl get service -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "Keine Ingress IP gefunden")
         
         echo "============================================="
-        echo "IP-ADRESSE: $EXTERNAL_IP"
-        echo "DOMAIN: $DOMAIN"
+        echo "CLUSTER FQDN: $CLUSTER_FQDN"
+        echo "CLUSTER IP: $CLUSTER_IP"
+        echo "INGRESS IP: $EXTERNAL_IP"
         echo "============================================="
         
         # Set outputs for other workflows
+        echo "CLUSTER_FQDN=$CLUSTER_FQDN" >> $GITHUB_ENV
+        echo "CLUSTER_IP=$CLUSTER_IP" >> $GITHUB_ENV
         echo "INGRESS_IP=$EXTERNAL_IP" >> $GITHUB_ENV
-        echo "DOMAIN=$DOMAIN" >> $GITHUB_ENV
 
     outputs:
+      cluster_fqdn: ${{ env.CLUSTER_FQDN }}
+      cluster_ip: ${{ env.CLUSTER_IP }}
       ingress_ip: ${{ env.INGRESS_IP }}
-      domain: ${{ env.DOMAIN }}
