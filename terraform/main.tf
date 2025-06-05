@@ -33,7 +33,6 @@ module "azure_aks" {
 module "ingress_controller" {
   source = "./ingress-controller"
 
-  static_ip                  = module.azure_aks.public_ip_address
   ingress_nginx_helm_version = "4.7.1"  
   namespace                  = "ingress-nginx"
   replica_count              = 1
@@ -62,5 +61,7 @@ provider "helm" {
 
 module "services" {
   source = "./services"
-  domain_name = module.azure_aks.domain_name
+  domain_name = module.azure_aks.ingress_ip_address
+
+  depends_on = [module.ingress_controller]
 }

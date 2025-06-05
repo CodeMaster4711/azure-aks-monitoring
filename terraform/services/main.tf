@@ -73,20 +73,21 @@ module "dashboards" {
 }
 
 locals {
-  # Den FQDN der ersten IP-Adresse aus dem Modul erhalten
+  # Verwende die übergebene Domain oder eine Standard-IP
   domain_name = var.domain_name
-  # Template-Dateien mit Werten füllen
+  
   prometheus_values = templatefile("${path.module}/prometheus.values.tftpl", {
     domain_name = local.domain_name,
     GRAFANA_ADMIN_USER = var.grafana_admin_user,
     GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password
-    # Weitere benötigte Variablen
   })
   
   devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
     domain_name = var.domain_name
+    MYSQL_PASSWORD = random_password.devlake_encryption_key.result
   })
 }
+
 
 # Deploy Grafana using Helm
 resource "helm_release" "grafana" {
@@ -118,6 +119,8 @@ resource "helm_release" "devlake" {
   })]
 }
 
+
+# Ingress-Konfiguration ohne spezifische IP - AKS LoadBalancer übernimmt das
 resource "kubernetes_ingress_v1" "grafana_ingress" {
   metadata {
     name      = "grafana-ingress"
@@ -125,23 +128,21 @@ resource "kubernetes_ingress_v1" "grafana_ingress" {
     annotations = {
       "kubernetes.io/ingress.class": "nginx",
       "nginx.ingress.kubernetes.io/rewrite-target" = "/$2"
-      # Falls Grafana unter einem Subpfad läuft und absolute Pfade in Antworten verwendet,
-      # könnte eine Konfiguration in Grafana selbst (z.B. root_url) oder weitere
-      # Nginx-Annotationen nötig sein.
     }
   }
   spec {
     rule {
-      host = var.domain_name
+      # Wenn domain_name eine IP ist, kann host weggelassen werden
+      # host = var.domain_name
       http {
         path {
           path      = "/grafana(/|$)(.*)"
           path_type = "Prefix"
           backend {
             service {
-              name = "prometheus-grafana" # Service-Name von kube-prometheus-stack für Grafana
+              name = "prometheus-grafana"
               port {
-                number = 80 # Service-Port von Grafana
+                number = 80
               }
             }
           }
@@ -155,29 +156,24 @@ resource "kubernetes_ingress_v1" "grafana_ingress" {
 resource "kubernetes_ingress_v1" "devlake_ingress" {
   metadata {
     name      = "devlake-ingress"
-    namespace = kubernetes_namespace.grafana.metadata[0].name # Annahme: DevLake läuft im selben Namespace
+    namespace = kubernetes_namespace.grafana.metadata[0].name
     annotations = {
       "kubernetes.io/ingress.class": "nginx",
       "nginx.ingress.kubernetes.io/rewrite-target" = "/$2"
-      # Ähnlich wie bei Grafana könnten hier weitere Annotationen oder
-      # eine Konfiguration in DevLake (falls es einen 'base path' oder 'root_url' unterstützt)
-      # notwendig sein, wenn es nicht für den Betrieb unter einem Subpfad ausgelegt ist.
     }
   }
   spec {
     rule {
-      host = var.domain_name
+      # host = var.domain_name
       http {
         path {
           path      = "/devlake(/|$)(.*)"
           path_type = "Prefix"
           backend {
             service {
-              name = "devlake-ui" # ANNAHME: Service-Name für DevLake UI. Bitte prüfen!
-                                # Mögliche Namen: devlake, devlake-devlake, devlake-app etc.
+              name = "devlake-ui"
               port {
-                number = 80 # ANNAHME: Service-Port für DevLake UI. Bitte prüfen!
-                            # Übliche Ports sind 80, 3000, 4000, 8080.
+                number = 80
               }
             }
           }

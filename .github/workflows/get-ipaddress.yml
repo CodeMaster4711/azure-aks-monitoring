@@ -1,0 +1,191 @@
+name: Get Ingress IP Address and Domain
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'terraform/**'
+  pull_request:
+    branches: [ main, master ]
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.ARM_CLIENT_ID }}
+  ARM_CLIENT_SECRET: ${{ secrets.ARM_CLIENT_SECRET }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+  ARM_TENANT_ID: ${{ secrets.ARM_TENANT_ID }}
+
+jobs:
+  get-ingress-info:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup Azure CLI
+      uses: azure/login@v1
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: "1.5.0"
+
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'latest'
+
+    - name: Get AKS credentials
+      run: |
+        cd terraform
+        
+        # Initialize Terraform
+        terraform init
+        
+        # Get AKS cluster name and resource group from Terraform state
+        CLUSTER_NAME=$(terraform output -raw cluster_names | jq -r '.[0]' 2>/dev/null || echo "")
+        RESOURCE_GROUP=$(terraform output -raw resource_group_name 2>/dev/null || echo "")
+        
+        if [ -z "$CLUSTER_NAME" ] || [ -z "$RESOURCE_GROUP" ]; then
+          echo "❌ Could not retrieve cluster information from Terraform state"
+          echo "Please ensure Terraform has been applied successfully"
+          exit 1
+        fi
+        
+        echo "🔧 Cluster Name: $CLUSTER_NAME"
+        echo "🔧 Resource Group: $RESOURCE_GROUP"
+        
+        # Get AKS credentials
+        az aks get-credentials --resource-group "$RESOURCE_GROUP" --name "$CLUSTER_NAME" --overwrite-existing
+
+    - name: Wait for Ingress Controller
+      run: |
+        echo "⏳ Waiting for Ingress Controller to be ready..."
+        kubectl wait --namespace ingress-nginx \
+          --for=condition=ready pod \
+          --selector=app.kubernetes.io/component=controller \
+          --timeout=300s || true
+
+    - name: Get Ingress IP Address and Domain Information
+      run: |
+        echo "🔍 Getting Ingress Controller information..."
+        
+        # Get LoadBalancer service details
+        INGRESS_SERVICE=$(kubectl get service -n ingress-nginx ingress-nginx-controller -o json 2>/dev/null || echo "{}")
+        
+        if [ "$INGRESS_SERVICE" = "{}" ]; then
+          echo "❌ Ingress Controller service not found"
+          exit 1
+        fi
+        
+        # Extract external IP
+        EXTERNAL_IP=$(echo "$INGRESS_SERVICE" | jq -r '.status.loadBalancer.ingress[0].ip // empty')
+        
+        if [ -z "$EXTERNAL_IP" ] || [ "$EXTERNAL_IP" = "null" ]; then
+          echo "⏳ External IP not yet assigned, checking for pending state..."
+          kubectl get service -n ingress-nginx ingress-nginx-controller
+          
+          # Wait for external IP assignment
+          echo "⏳ Waiting for LoadBalancer IP assignment (max 5 minutes)..."
+          for i in {1..30}; do
+            sleep 10
+            EXTERNAL_IP=$(kubectl get service -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "")
+            if [ -n "$EXTERNAL_IP" ] && [ "$EXTERNAL_IP" != "<pending>" ]; then
+              break
+            fi
+            echo "⏳ Attempt $i/30: Still waiting for IP assignment..."
+          done
+        fi
+        
+        # Get service ports
+        HTTP_PORT=$(echo "$INGRESS_SERVICE" | jq -r '.spec.ports[] | select(.name=="http") | .port')
+        HTTPS_PORT=$(echo "$INGRESS_SERVICE" | jq -r '.spec.ports[] | select(.name=="https") | .port')
+        
+        echo ""
+        echo "🌐 =================================================="
+        echo "🌐 INGRESS CONTROLLER INFORMATION"
+        echo "🌐 =================================================="
+        
+        if [ -n "$EXTERNAL_IP" ] && [ "$EXTERNAL_IP" != "<pending>" ] && [ "$EXTERNAL_IP" != "null" ]; then
+          echo "✅ External IP Address: $EXTERNAL_IP"
+          echo ""
+          echo "🔗 Service URLs:"
+          echo "   📊 Grafana:  http://$EXTERNAL_IP/grafana"
+          echo "   🔧 DevLake: http://$EXTERNAL_IP/devlake"
+          echo ""
+          echo "🌍 Access Information:"
+          echo "   HTTP Port:  $HTTP_PORT"
+          echo "   HTTPS Port: $HTTPS_PORT"
+          echo ""
+          echo "📋 kubectl Commands:"
+          echo "   Get Services: kubectl get svc -n ingress-nginx"
+          echo "   Get Ingress:  kubectl get ingress --all-namespaces"
+          echo ""
+          
+          # Set outputs for other workflows
+          echo "INGRESS_IP=$EXTERNAL_IP" >> $GITHUB_ENV
+          echo "GRAFANA_URL=http://$EXTERNAL_IP/grafana" >> $GITHUB_ENV
+          echo "DEVLAKE_URL=http://$EXTERNAL_IP/devlake" >> $GITHUB_ENV
+          
+        else
+          echo "❌ External IP Address: Not assigned yet"
+          echo "ℹ️  This is normal for new deployments. The LoadBalancer may take several minutes to assign an IP."
+        fi
+        
+        echo "🌐 =================================================="
+
+    - name: Display Service Status
+      run: |
+        echo ""
+        echo "📊 =================================================="
+        echo "📊 KUBERNETES SERVICES STATUS"
+        echo "📊 =================================================="
+        
+        echo "🔧 Ingress Controller Services:"
+        kubectl get services -n ingress-nginx || true
+        
+        echo ""
+        echo "📋 All Ingress Resources:"
+        kubectl get ingress --all-namespaces || true
+        
+        echo ""
+        echo "🏷️  Ingress Controller Pods:"
+        kubectl get pods -n ingress-nginx || true
+        
+        echo "📊 =================================================="
+
+    - name: Create Summary
+      if: always()
+      run: |
+        echo "## 🌐 Ingress Controller Status" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        if [ -n "${INGRESS_IP:-}" ] && [ "$INGRESS_IP" != "<pending>" ]; then
+          echo "✅ **External IP Address:** \`$INGRESS_IP\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Service URLs" >> $GITHUB_STEP_SUMMARY
+          echo "- 📊 **Grafana:** http://$INGRESS_IP/grafana" >> $GITHUB_STEP_SUMMARY
+          echo "- 🔧 **DevLake:** http://$INGRESS_IP/devlake" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "❌ **External IP Address:** Not yet assigned" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "ℹ️ The LoadBalancer is still provisioning. This process can take 5-10 minutes for new deployments." >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### 📋 kubectl Commands" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+        echo "# Get LoadBalancer IP" >> $GITHUB_STEP_SUMMARY
+        echo "kubectl get svc -n ingress-nginx ingress-nginx-controller" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "# Get all ingress resources" >> $GITHUB_STEP_SUMMARY
+        echo "kubectl get ingress --all-namespaces" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+    outputs:
+      ingress_ip: ${{ env.INGRESS_IP }}
+      grafana_url: ${{ env.GRAFANA_URL }}
+      devlake_url: ${{ env.DEVLAKE_URL }}

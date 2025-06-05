@@ -32,3 +32,16 @@ variable "location" {
 variable "domain_name" {
   type = string
 }
+
+
+variable "resource_group_name" {
+  description = "Name der Azure Resource Group"
+  type        = string
+  default     = "aks-resource-group"
+}
+
+variable "node_count" {
+  description = "Anzahl der Nodes pro AKS Cluster"
+  type        = number
+  default     = 1
+}
