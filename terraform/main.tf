@@ -52,5 +52,5 @@ module "services" {
   source = "./services"
   domain_name = module.azure_aks.ingress_ip_address
 
-  depends_on = [module.ingress_controller]
+  depends_on = [module.azure_aks]
 }
