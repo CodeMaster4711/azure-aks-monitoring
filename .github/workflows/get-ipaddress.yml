@@ -8,6 +8,9 @@ env:
   ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  # Hier direkt die bekannten Werte eintragen
+  CLUSTER_NAME: "devlake-aks-1"  # Oder verwenden Sie secrets.CLUSTER_NAME
+  RESOURCE_GROUP: "rg-jung-stillecke"  # Oder verwenden Sie secrets.RESOURCE_GROUP
 
 jobs:
   get-ingress-info:
@@ -22,11 +25,6 @@ jobs:
       with:
         creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}"}'
 
-    - name: Setup Terraform
-      uses: hashicorp/setup-terraform@v3
-      with:
-        terraform_version: "1.11.0"
-
     - name: Setup kubectl
       uses: azure/setup-kubectl@v3
       with:
@@ -34,16 +32,7 @@ jobs:
 
     - name: Get AKS credentials
       run: |
-        cd terraform
-        terraform init
-        CLUSTER_NAME=$(terraform output -raw cluster_names | jq -r '.[0]' 2>/dev/null || echo "")
-        RESOURCE_GROUP=$(terraform output -raw resource_group_name 2>/dev/null || echo "")
-        
-        if [ -z "$CLUSTER_NAME" ] || [ -z "$RESOURCE_GROUP" ]; then
-          echo "Could not retrieve cluster information from Terraform state"
-          exit 1
-        fi
-        
+        # Direkt auf die vordefinierten Umgebungsvariablen zugreifen
         az aks get-credentials --resource-group "$RESOURCE_GROUP" --name "$CLUSTER_NAME" --overwrite-existing
 
     - name: Get IP-Adresse und Domain
@@ -51,9 +40,8 @@ jobs:
         # Get LoadBalancer IP
         EXTERNAL_IP=$(kubectl get service -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "Keine IP gefunden")
         
-        # Get cluster domain from Terraform outputs
-        cd terraform
-        DOMAIN=$(terraform output -raw cluster_fqdn 2>/dev/null || echo "Keine Domain gefunden")
+        # Get domain from Azure DNS or use a predefined domain
+        DOMAIN=$(az aks show -n "$CLUSTER_NAME" -g "$RESOURCE_GROUP" --query "fqdn" -o tsv 2>/dev/null || echo "Keine Domain gefunden")
         
         echo "============================================="
         echo "IP-ADRESSE: $EXTERNAL_IP"
