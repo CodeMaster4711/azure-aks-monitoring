@@ -25,9 +25,8 @@ resource "azurerm_kubernetes_cluster" "aks" {
   }
 
   network_profile {
-    network_plugin     = "azure"
-    load_balancer_sku  = "standard"
-    outbound_type      = "loadBalancer"
+    network_plugin    = "kubenet"
+    load_balancer_sku = "standard"
   }
 
   http_application_routing_enabled = true
