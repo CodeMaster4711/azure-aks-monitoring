@@ -50,7 +50,7 @@ provider "helm" {
 
 module "services" {
   source = "./services"
-  domain_name = module.azure_aks.ingress_ip_address
+  domain_name = module.azure_aks.public_ip
 
   depends_on = [module.azure_aks]
 }
