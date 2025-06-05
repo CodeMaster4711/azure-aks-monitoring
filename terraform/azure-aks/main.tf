@@ -30,6 +30,8 @@ resource "azurerm_kubernetes_cluster" "aks" {
     outbound_type      = "loadBalancer"
   }
 
+  http_application_routing_enabled = true
+
   tags = {
     Environment = var.environment
   }
