@@ -30,17 +30,6 @@ module "azure_aks" {
   environment         = "development"
 }
 
-module "ingress_controller" {
-  source = "./ingress-controller"
-
-  ingress_nginx_helm_version = "4.7.1"  
-  namespace                  = "ingress-nginx"
-  replica_count              = 1
-  additional_values          = ""  
-  
-  depends_on = [module.azure_aks]
-}
-
 # Kubernetes Provider konfigurieren
 provider "kubernetes" {
   host                   = module.azure_aks.host
