@@ -26,7 +26,7 @@ module "azure_aks" {
   cluster_name_prefix = "devlake-aks"
   kubernetes_version  = "1.33.0"
   node_count          = var.node_count
-  vm_size             = "Standard_D2_v2"
+  vm_size             = "Standard_B2s"
   environment         = "development"
 }
 
