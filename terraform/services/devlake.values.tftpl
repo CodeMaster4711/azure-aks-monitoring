@@ -7,9 +7,11 @@ grafana:
     enabled: true
     hosts:
        - ${domain_name}
-    path: /grafana
+    path: "/devlake/(.*)"
+    pathType: ImplementationSpecific
     annotations: 
       cert-manager.io/cluster-issuer: "${cert_issuer}"
+      nginx.ingress.kubernetes.io/rewrite-target: "/$1"
     tls:
       - secretName: devlake-cert
         hosts: 
