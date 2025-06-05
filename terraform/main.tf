@@ -78,5 +78,7 @@ module "services" {
   source = "./services"
 
   domain_name = "${var.cluster_name_prefix}.${var.location}.cloudapp.azure.com"
+  cert_issuer_prod = var.cert_issuer_prod
+  cert_issuer_staging = var.cert_issuer_staging
 }
 

@@ -36,5 +36,5 @@ variable "location" {
 variable "cluster_name_prefix" {
   description = "Präfix für den AKS-Cluster-Namen"
   type        = string
-  default     = "devlake-aks-1"
+  default     = "devlake-aks"
 }

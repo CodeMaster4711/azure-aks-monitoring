@@ -41,3 +41,9 @@ grafana:
     hosts:
        - ${domain_name}
     path: /grafana
+    annotations: 
+      cert-manager.io/cluster-issuer: "${cert_issuer}"
+    tls:
+      - secretName: devlake-cert
+        hosts: 
+          - ${domain_name}

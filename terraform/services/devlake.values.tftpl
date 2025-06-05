@@ -3,3 +3,14 @@ grafana:
     server:
       serve_from_subpath: "true"
       root_url: "http://${domain_name}/devlake"
+  ingress:
+    enabled: true
+    hosts:
+       - ${domain_name}
+    path: /grafana
+    annotations: 
+      cert-manager.io/cluster-issuer: "${cert_issuer}"
+    tls:
+      - secretName: devlake-cert
+        hosts: 
+          - ${domain_name}

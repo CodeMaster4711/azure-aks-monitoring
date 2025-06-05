@@ -32,3 +32,13 @@ variable "location" {
 variable "domain_name" {
   type = string
 }
+
+variable "cert_issuer_staging" {
+  type    = string
+  default = "letsencrypt-staging-issuer"
+}
+
+variable "cert_issuer_prod" {
+  type    = string
+  default = "letsencrypt-prod-issuer"
+}

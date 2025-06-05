@@ -79,12 +79,8 @@ locals {
   prometheus_values = templatefile("${path.module}/prometheus.values.tftpl", {
     domain_name = local.domain_name,
     GRAFANA_ADMIN_USER = var.grafana_admin_user,
-    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password
-    # Weitere benötigte Variablen
-  })
-  
-  devlake_values = templatefile("${path.module}/devlake.values.tftpl", {
-    domain_name = var.domain_name
+    GRAFANA_ADMIN_PASSWORD = var.grafana_admin_password,
+    cert_issuer = var.cert_issuer_staging
   })
 }
 
@@ -115,6 +111,7 @@ resource "helm_release" "devlake" {
   values     = [templatefile("${path.module}/devlake.values.tftpl", {
     domain_name = var.domain_name
     MYSQL_PASSWORD = random_password.devlake_encryption_key.result
+    cert_issuer = var.cert_issuer_staging
   })]
 }
 
