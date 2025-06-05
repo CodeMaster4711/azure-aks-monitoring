@@ -78,15 +78,6 @@ output "kube_configs" {
 }
 
 
-# Export der Public IP als Output
-output "public_ip_address" {
-  value = azurerm_public_ip.public_ip.ip_address
-}
-
 output "node_resource_group" {
   value = azurerm_kubernetes_cluster.aks[0].node_resource_group
-}
-
-output "domain_name" {
-  value = azurerm_public_ip.public_ip.fqdn
 }

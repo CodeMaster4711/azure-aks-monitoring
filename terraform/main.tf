@@ -9,6 +9,9 @@ terraform {
     helm = {
       source  = "hashicorp/helm"
     }
+    kubectl = {
+      source  = "gavinbunney/kubectl"
+    }
   }
 }
 
@@ -63,8 +66,17 @@ provider "helm" {
   }
 }
 
+provider "kubectl" {
+  host                   = module.azure_aks.host
+  client_certificate     = base64decode(module.azure_aks.client_certificate)
+  client_key             = base64decode(module.azure_aks.client_key)
+  cluster_ca_certificate = base64decode(module.azure_aks.cluster_ca_certificate)
+  load_config_file       = false
+}
+
 module "services" {
   source = "./services"
-  domain_name = module.azure_aks.domain_name
+
+  domain_name = "${var.cluster_name_prefix}.${var.location}.cloudapp.azure.com"
 }
 

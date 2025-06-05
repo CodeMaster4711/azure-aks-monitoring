@@ -26,3 +26,15 @@ variable "cert_issuer_prod" {
   type    = string
   default = "letsencrypt-prod-issuer"
 }
+
+variable "location" {
+  description = "Azure Region für die Ressourcen"
+  type        = string
+  default     = "westeurope"
+}
+
+variable "cluster_name_prefix" {
+  description = "Präfix für den AKS-Cluster-Namen"
+  type        = string
+  default     = "devlake-aks-1"
+}
