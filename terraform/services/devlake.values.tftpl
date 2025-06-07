@@ -5,7 +5,7 @@ grafana:
       root_url: "http://${domain_name}/devlake"
   ingress:
     enabled: true
-    className: "nginx"
+    ingressClassName: "nginx" 
     hosts:
        - ${domain_name}
     path: "/devlake/(.*)"
@@ -18,21 +18,19 @@ grafana:
         hosts: 
           - ${domain_name}
 
-devlakeUI:
-  env:
-    - name: APP_BASE_URL 
-      value: "/ui" 
+
+ui:
   ingress:
     enabled: true
-    className: "nginx"
+    ingressClassName: "nginx"  
     hosts:
-       - ${domain_name} 
-    path: "/ui/(.*)"
+      - ${domain_name}
+    path: "/(.*)"
     pathType: ImplementationSpecific
     annotations:
-      cert-manager.io/cluster-issuer: "${cert_issuer}" 
-      nginx.ingress.kubernetes.io/rewrite-target: "/$1" 
+      cert-manager.io/cluster-issuer: "${cert_issuer}"
+      nginx.ingress.kubernetes.io/rewrite-target: "/$1"
     tls:
-      - secretName: devlake-cert 
+      - secretName: devlake-cert
         hosts:
-          - ${domain_name} 
+          - ${domain_name}
