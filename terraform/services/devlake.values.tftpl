@@ -1,0 +1,38 @@
+grafana:
+  grafana.ini:
+    server:
+      serve_from_subpath: "true"
+      root_url: "http://${domain_name}/devlake"
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+       - ${domain_name}
+    path: "/devlake/(.*)"
+    pathType: ImplementationSpecific
+    annotations: 
+      cert-manager.io/cluster-issuer: "${cert_issuer}"
+      nginx.ingress.kubernetes.io/rewrite-target: "/$1"
+    tls:
+      - secretName: devlake-cert
+        hosts: 
+          - ${domain_name}
+
+devlakeUI:
+  env:
+    - name: APP_BASE_URL 
+      value: "/ui" 
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+       - ${domain_name} 
+    path: "/ui/(.*)"
+    pathType: ImplementationSpecific
+    annotations:
+      cert-manager.io/cluster-issuer: "${cert_issuer}" 
+      nginx.ingress.kubernetes.io/rewrite-target: "/$1" 
+    tls:
+      - secretName: devlake-cert 
+        hosts:
+          - ${domain_name} 
