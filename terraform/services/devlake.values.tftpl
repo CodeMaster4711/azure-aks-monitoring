@@ -19,21 +19,15 @@ grafana:
           - ${domain_name}
 
 
-ui:
-  service:
-      name: devlake-ui
-      port: 4000
-  ingress:
-    enabled: true
-    ingressClassName: "nginx"  
-    hosts:
-      - ${domain_name}
-    path: "/(.*)"
-    pathType: ImplementationSpecific
-    annotations:
-      cert-manager.io/cluster-issuer: "${cert_issuer}"
-      nginx.ingress.kubernetes.io/rewrite-target: "/$1"
-    tls:
-      - secretName: devlake-cert
-        hosts:
-          - ${domain_name}
+ingress:
+  enabled: true
+  enableHttps: true
+  className: nginx
+  hostname: ${domain_name}
+  
+  annotations: 
+    cert-manager.io/cluster-issuer: "${cert_issuer}"
+
+  prefix: /devlake-ui/
+  tlsSecretName: devlake-cert
+ 
